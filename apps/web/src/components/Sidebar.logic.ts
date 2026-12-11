@@ -243,6 +243,18 @@ export type SidebarListItem =
     }
   | { readonly kind: "marker"; readonly marker: SidebarListMarker };
 
+/** Shelf rows sit in the dock: they drag out to the composer, not into the list. */
+export const isSidebarShelfSection = (section: SidebarSection) =>
+  section !== "pinned" && section !== "active";
+
+export const isSidebarShelfItem = (item: SidebarListItem) =>
+  item.kind === "marker"
+    ? item.marker === "working-header" ||
+      item.marker === "snoozed-header" ||
+      item.marker === "settled-header" ||
+      item.marker === "settled-placeholder"
+    : isSidebarShelfSection(item.section);
+
 export function sidebarListItemId(item: SidebarListItem): string {
   return item.kind === "marker" ? sidebarMarkerId(item.marker) : item.key;
 }

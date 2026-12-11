@@ -113,6 +113,15 @@ export function createSidebarCollisionDetection(
     };
     if (items && source?.kind === "group")
       return [{ id: groupDragOver(items, source, args, valid) }];
+    // The shelves sit in a dock below the list; a drop anywhere on it settles the thread.
+    const settled = sidebarMarkerId("settled-header");
+    const dockTop = args.droppableContainers
+      .find((container) => container.id === settled)
+      ?.node.current?.closest?.('[data-slot="sidebar-dock"]')
+      ?.getBoundingClientRect().top;
+    if (pointer && dockTop !== undefined && pointer.y >= dockTop) {
+      return [{ id: valid(settled) ? settled : active.id }];
+    }
     if (items && pointer && boundary && source && divider >= 0) {
       section ??= source.section === "pinned" ? "pinned" : "active";
       // Scroll moves the pointer through the list too. Opening a gap moves only the label.
@@ -124,8 +133,8 @@ export function createSidebarCollisionDetection(
       else if (delta > 0 && pointer.y >= boundary.top) section = "active";
 
       const shelfTop =
-        shelfId === null
-          ? undefined
+        dockTop !== undefined || shelfId === null
+          ? dockTop
           : args.droppableContainers
               .find((container) => container.id === shelfId)
               ?.node.current?.getBoundingClientRect().top;

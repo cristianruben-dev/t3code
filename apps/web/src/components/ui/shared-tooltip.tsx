@@ -186,14 +186,17 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
         instant: active !== null && active.anchor !== anchor && !isLikePlacement(active, content),
       };
       // A Root that mounts open skips Base UI's mount transition, so the popup would slide in from (0,0).
+      // That flush also runs the trigger's own updates, whose refresh must find this content pending.
+      pending.current = next;
       if (!current.current) flushSync(() => commit({ ...next, open: false }));
       const open = current.current?.open === true;
       const reopen = performance.now() - lastClosedAt.current < REOPEN_WINDOW_MS;
       if (immediate || open || reopen) {
-        commit(next);
+        const latest = pending.current;
+        pending.current = null;
+        commit(latest);
         return;
       }
-      pending.current = next;
       timer.current = setTimeout(() => {
         const next = pending.current;
         pending.current = null;

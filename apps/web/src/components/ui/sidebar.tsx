@@ -829,7 +829,7 @@ function SidebarContent({
         // Rows provide keyboard access; exclude the viewport from tab order to flatten VoiceOver's WebKit
         // interaction boundary.
         viewportTabIndex={-1}
-        className="h-auto min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:[--fade-size:0.75rem]"
+        className="h-auto min-h-20 flex-1 [&>[data-slot=scroll-area-viewport]]:[--fade-size:0.75rem]"
       >
         {/* overflow-x-clip: touch hit areas (Button's 44px ::after) at the right edge must not give the list a sideways scroll. */}
         <div
@@ -844,6 +844,33 @@ function SidebarContent({
         />
       </ScrollArea>
     </>
+  );
+}
+
+/** Sections fixed between the scrolling content and the footer. */
+function SidebarDock(props: React.ComponentProps<"div">) {
+  return (
+    <div
+      {...props}
+      className="flex max-h-1/2 min-h-0 flex-col px-[var(--sidebar-content-inset)] pt-1"
+      data-sidebar="dock"
+      data-slot="sidebar-dock"
+    />
+  );
+}
+
+/** A dock section's own scrolling area; open sections share the dock's height. */
+function SidebarDockBody({ children }: { children: React.ReactNode }) {
+  return (
+    <ScrollArea
+      hideScrollbars
+      scrollFade
+      scrollFadePadding={false}
+      viewportTabIndex={-1}
+      className="flex h-auto min-h-0 flex-col transition-opacity duration-150 motion-reduce:transition-none starting:opacity-0 [&>[data-slot=scroll-area-viewport]]:h-auto [&>[data-slot=scroll-area-viewport]]:min-h-0 [&>[data-slot=scroll-area-viewport]]:[--fade-size:0.75rem]"
+    >
+      {children}
+    </ScrollArea>
   );
 }
 
@@ -1022,6 +1049,8 @@ export {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarDock,
+  SidebarDockBody,
   SidebarGroup,
   SidebarHeader,
   SidebarInset,
