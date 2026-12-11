@@ -3,6 +3,7 @@ import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
+import { SidebarSubagentTree } from "../SubagentTree";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
@@ -2075,6 +2076,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </div>
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
+        {props.preview || sortable?.isDragging ? null : (
+          <SidebarSubagentTree
+            threadRef={threadRef}
+            runningCount={runningSubagents}
+            inFolder={inFolder && !outline}
+          />
+        )}
       </li>
     );
   }
@@ -2265,6 +2273,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {metaLine}
         </div>
       </ThreadHoverCardTrigger>
+      {props.preview || sortable?.isDragging ? null : (
+        <SidebarSubagentTree threadRef={threadRef} runningCount={runningSubagents} />
+      )}
     </li>
   );
 });
