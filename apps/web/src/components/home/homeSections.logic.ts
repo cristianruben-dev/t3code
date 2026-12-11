@@ -69,8 +69,8 @@ function classifyOpenThreads(input: HomeInput) {
 const newestFirst = (left: HomeThread, right: HomeThread) =>
   left.updatedAt < right.updatedAt ? 1 : left.updatedAt > right.updatedAt ? -1 : 0;
 
-/** Every open thread under the one thing it wants from the user; the idle ones only as recents. */
-export function homeSections(input: HomeInput): HomeSections {
+/** Every open thread under the one thing it wants from the user. */
+export function openThreadSections(input: HomeInput): HomeSections {
   const sections: Record<HomeSection, HomeThread[]> = {
     needsYou: [],
     working: [],
@@ -79,6 +79,12 @@ export function homeSections(input: HomeInput): HomeSections {
   };
   for (const [thread, section] of classifyOpenThreads(input)) sections[section].push(thread);
   for (const list of Object.values(sections)) list.sort(newestFirst);
+  return sections;
+}
+
+/** The open threads, the idle ones only as recents. */
+export function homeSections(input: HomeInput): HomeSections {
+  const sections = openThreadSections(input);
   return { ...sections, recent: sections.recent.slice(0, RECENT_COUNT) };
 }
 

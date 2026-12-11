@@ -16,10 +16,8 @@ import { settleAndAdvance } from "~/settleAndAdvance";
 import { threadTriagePermitted } from "~/state/use-orchestration-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 
-import { AgentElapsed } from "../chat/AgentElapsed";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { RelativeTime } from "../RelativeTime";
-import { resolveWorkingStartedAt } from "../Sidebar.logic";
 import { SidebarSubagentTree } from "../SubagentTree";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
@@ -29,7 +27,8 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { HomeMachines } from "./HomeMachines";
 import { HomeRequest } from "./HomeNeedsCard";
 import { HomeProjects } from "./HomeProjects";
-import { homeReviewReason, type HomeThread } from "./homeSections.logic";
+import type { HomeThread } from "./homeSections.logic";
+import { ReviewReason, WorkingElapsed } from "./homeThreadStatus";
 import { listMotion } from "./listMotion";
 import { useHomeSections } from "./useHomeSections";
 
@@ -121,42 +120,6 @@ function ThreadRows(props: {
   );
 }
 
-function WorkingElapsed({ thread }: { readonly thread: HomeThread }) {
-  const startedAt = resolveWorkingStartedAt(thread);
-  return startedAt === null ? null : (
-    <AgentElapsed agent={{ status: "running", startedAt, completedAt: null }} />
-  );
-}
-
-function ReviewReason({ thread }: { readonly thread: HomeThread }) {
-  switch (homeReviewReason(thread)) {
-    case "failed":
-      return (
-        <span className="text-destructive">
-          <T>Failed</T>
-        </span>
-      );
-    case "limited":
-      return (
-        <span className="text-warning-foreground">
-          <T>Usage limit</T>
-        </span>
-      );
-    case "plan":
-      return (
-        <span className="text-foreground">
-          <T>Plan ready</T>
-        </span>
-      );
-    case "done":
-      return (
-        <span className="text-success">
-          <T context="a thread finished its work">Done</T>
-        </span>
-      );
-  }
-}
-
 /** Files a looked-at thread away without opening it. */
 function SettleButton({ thread }: { readonly thread: HomeThread }) {
   const gt = useGT();
@@ -221,74 +184,73 @@ export function HomePage() {
           </WorkspaceBreadcrumb>
         </WorkspacePageHeader>
         <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
-          <WorkspacePageContainer
-            width="expanded"
-            className="gap-8 @3xl/home:flex-row @3xl/home:items-start"
-          >
-            <div ref={listMotion} className="relative flex min-w-0 flex-1 flex-col gap-7">
-              {calm ? (
-                <div data-motion-key="calm" className="home-rise py-6">
-                  <p className="text-xl font-medium">
-                    <T>Nothing needs you</T>
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    <T>Threads that ask, run, or finish show up here.</T>
-                  </p>
-                </div>
-              ) : null}
-              {needsYou.length > 0 ? (
-                <Section id="needs-you" title={gt`Needs you`} count={needsYou.length}>
-                  <div className="flex flex-col gap-2.5">
-                    {needsYou.map((thread, index) => (
-                      <article
-                        key={threadKeyOf(thread)}
-                        data-home-card
-                        data-motion-key={threadKeyOf(thread)}
-                        className={`${CARD} group/home-row relative px-4 py-3.5`}
-                        style={riseOrder(index)}
-                      >
-                        <ThreadHeading
-                          thread={thread}
-                          end={
-                            thread.pendingUserInputAt ? (
-                              <RelativeTime timestamp={thread.pendingUserInputAt} />
-                            ) : null
-                          }
-                        />
-                        <div className="relative z-10 empty:hidden">
-                          <HomeRequest thread={thread} />
-                        </div>
-                      </article>
-                    ))}
+          <WorkspacePageContainer width="expanded" className="gap-8">
+            <div className="flex flex-col gap-8 @3xl/home:flex-row @3xl/home:items-start">
+              <div ref={listMotion} className="relative flex min-w-0 flex-1 flex-col gap-7">
+                {calm ? (
+                  <div data-motion-key="calm" className="home-rise py-6">
+                    <p className="text-xl font-medium">
+                      <T>Nothing needs you</T>
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      <T>Threads that ask, run, or finish show up here.</T>
+                    </p>
                   </div>
-                </Section>
-              ) : null}
-              {working.length > 0 ? (
-                <Section
-                  id="working"
-                  title={gt({ context: "section of threads that are running" })`Working`}
-                  count={working.length}
-                >
-                  <ThreadRows threads={working} riseFrom={needsYou.length} kind="working" />
-                </Section>
-              ) : null}
-              {review.length > 0 ? (
-                <Section id="review" title={gt`Ready to review`} count={review.length}>
-                  <ThreadRows threads={review} riseFrom={needsYou.length + 1} kind="review" />
-                </Section>
-              ) : null}
-              {recent.length > 0 ? (
-                <Section
-                  id="recent"
-                  title={gt({ context: "section of recently used threads" })`Recent`}
-                >
-                  <ThreadRows threads={recent} riseFrom={needsYou.length + 2} kind="recent" />
-                </Section>
-              ) : null}
-            </div>
-            <div className="flex w-full flex-col gap-4 @3xl/home:w-68 @3xl/home:shrink-0 @3xl/home:pt-7.5">
-              <HomeProjects {...sections} />
-              <HomeMachines />
+                ) : null}
+                {needsYou.length > 0 ? (
+                  <Section id="needs-you" title={gt`Needs you`} count={needsYou.length}>
+                    <div className="flex flex-col gap-2.5">
+                      {needsYou.map((thread, index) => (
+                        <article
+                          key={threadKeyOf(thread)}
+                          data-home-card
+                          data-motion-key={threadKeyOf(thread)}
+                          className={`${CARD} group/home-row relative px-4 py-3.5`}
+                          style={riseOrder(index)}
+                        >
+                          <ThreadHeading
+                            thread={thread}
+                            end={
+                              thread.pendingUserInputAt ? (
+                                <RelativeTime timestamp={thread.pendingUserInputAt} />
+                              ) : null
+                            }
+                          />
+                          <div className="relative z-10 empty:hidden">
+                            <HomeRequest thread={thread} />
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </Section>
+                ) : null}
+                {working.length > 0 ? (
+                  <Section
+                    id="working"
+                    title={gt({ context: "section of threads that are running" })`Working`}
+                    count={working.length}
+                  >
+                    <ThreadRows threads={working} riseFrom={needsYou.length} kind="working" />
+                  </Section>
+                ) : null}
+                {review.length > 0 ? (
+                  <Section id="review" title={gt`Ready to review`} count={review.length}>
+                    <ThreadRows threads={review} riseFrom={needsYou.length + 1} kind="review" />
+                  </Section>
+                ) : null}
+                {recent.length > 0 ? (
+                  <Section
+                    id="recent"
+                    title={gt({ context: "section of recently used threads" })`Recent`}
+                  >
+                    <ThreadRows threads={recent} riseFrom={needsYou.length + 2} kind="recent" />
+                  </Section>
+                ) : null}
+              </div>
+              <div className="flex w-full flex-col gap-4 @3xl/home:w-68 @3xl/home:shrink-0 @3xl/home:pt-7.5">
+                <HomeProjects {...sections} />
+                <HomeMachines />
+              </div>
             </div>
           </WorkspacePageContainer>
         </div>
