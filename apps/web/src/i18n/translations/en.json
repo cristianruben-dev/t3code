@@ -22889,10 +22889,68 @@
     [
       "waiting",
       "plural",
-      { "one": [["waiting"], " thread needs you"], "other": [["waiting"], " threads need you"] }
+      {
+        "one": [["waiting"], " thread needs you"],
+        "other": [["waiting"], " threads need you"]
+      }
     ]
   ],
   "47c77a112e5698f7": "Or type your own answer",
   "3a16e63273d7d383": "Projects",
-  "b92270a81449e13c": [["count"], " to review"]
+  "b92270a81449e13c": [["count"], " to review"],
+  "7739af6e7ed34319": [["day"], ": ", ["tokens"], " tokens"],
+  "c1b7af31d69354b3": "Activity",
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "9bfb06fb47f757bb": ["and ", ["count"], " more"],
+  "ab980bdc381c1f23": "No activity",
+  "1b7c524fccf06537": "Needs you",
+  "32c235ca2eb4b109": "Open galaxy",
+  "dbef531d4b5b448f": "Whole galaxy",
+  "322d2ae8a22cac3b": "Galaxy",
+  "1a700fe609071222": "Open thread",
+  "033a9383505095aa": "This window cannot draw the galaxy. Your threads are in Home.",
+  "935034cde34258be": "No agent is at work",
+  "f5452f888ae6cc60": "Galaxy",
+  "3a38ede2cb2cd418": ["Hide ", ["count"], " inactive"],
+  "497f9cf353ce916b": ["Show ", ["count"], " inactive"],
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs you"],
+        "other": [["count"], " need you"]
+      }
+    ]
+  ],
+  "4d76c55c33a91e34": [["count"], " more"],
+  "9bf5ecc84cac00d9": "Click to get closer",
+  "1f94e1e1a00abf37": "Close the film",
+  "434e56cd74e98446": "Pause",
+  "c8f628c10dd40f1c": "Play",
+  "21beda4e14f1c956": "Time of day",
+  "cbf2bbb0473a2ddc": "Reading the last 24 hours",
+  "6b3c7dd5065c9f42": "Nothing happened in the last 24 hours",
+  "b50bb7f5f11fe019": "Some agents could not be read, so parts are approximate",
+  "56afc7d82fa53d05": "Replay the last 24 hours",
+  "e4736b980def4417": "Asked for you",
+  "ff1728d6a7065373": "Working",
+  "3d41cc1139ee6de7": "Finished",
+  "7cda14a9e8aaefb0": "Stopped",
+  "057821f0ce6191cc": "Asked to",
+  "99326a919f009ddf": "Open its thread",
+  "40dc10a5e8f0f5c9": "Back to the planet",
+  "9d187fcf6068dec4": "Show in galaxy",
+  "2e3c7380a41e9168": "Float over other apps",
+  "9991e611667cdd2c": "The galaxy could not float",
+  "c56821d2ab05b5f8": "No agent is at work",
+  "cd95fa8d448cef0a": "Could not send the message.",
+  "6848dc2a43cb8d39": "Message to this agent",
+  "1063dfe6cac1d02a": "Queue a follow-up",
+  "e2a1b49e491e7062": "Send a follow-up",
+  "3c1b66a2c683daa3": "Send",
+  "5fd3e9d8430ef53c": "Queued",
+  "d97bcd4bec954618": [["count"], " settled in 30 days"],
+  "099f3d014055d5bd": ["Back to ", ["title"]],
+  "edd0a54699474cc6": [["percent"], "% of ", ["limit"], " used"]
 }

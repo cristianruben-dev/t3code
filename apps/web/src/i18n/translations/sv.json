@@ -23024,10 +23024,68 @@
     [
       "waiting",
       "plural",
-      { "one": [["waiting"], " tråd behöver dig"], "other": [["waiting"], " trådar behöver dig"] }
+      {
+        "one": [["waiting"], " tråd behöver dig"],
+        "other": [["waiting"], " trådar behöver dig"]
+      }
     ]
   ],
   "47c77a112e5698f7": "Eller skriv ett eget svar",
   "3a16e63273d7d383": "Projekt",
-  "b92270a81449e13c": [["count"], " att granska"]
+  "b92270a81449e13c": [["count"], " att granska"],
+  "7739af6e7ed34319": [["day"], ": ", ["tokens"], " tokens"],
+  "c1b7af31d69354b3": "Aktivitet",
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "9bfb06fb47f757bb": ["och ", ["count"], " till"],
+  "ab980bdc381c1f23": "Ingen aktivitet",
+  "1b7c524fccf06537": "Behöver dig",
+  "32c235ca2eb4b109": "Öppna galaxen",
+  "dbef531d4b5b448f": "Hela galaxen",
+  "322d2ae8a22cac3b": "Galax",
+  "1a700fe609071222": "Öppna tråd",
+  "033a9383505095aa": "Fönstret kan inte visa galaxen. Dina trådar finns i Hem.",
+  "935034cde34258be": "Ingen agent arbetar",
+  "f5452f888ae6cc60": "Galax",
+  "3a38ede2cb2cd418": ["Dölj ", ["count"], " inaktiva"],
+  "497f9cf353ce916b": ["Visa ", ["count"], " inaktiva"],
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " behöver dig"],
+        "other": [["count"], " behöver dig"]
+      }
+    ]
+  ],
+  "4d76c55c33a91e34": [["count"], " till"],
+  "9bf5ecc84cac00d9": "Klicka för att komma närmare",
+  "1f94e1e1a00abf37": "Stäng filmen",
+  "434e56cd74e98446": "Pausa",
+  "c8f628c10dd40f1c": "Spela",
+  "21beda4e14f1c956": "Tid på dagen",
+  "cbf2bbb0473a2ddc": "Läser de senaste 24 timmarna",
+  "6b3c7dd5065c9f42": "Inget hände de senaste 24 timmarna",
+  "b50bb7f5f11fe019": "Vissa agenter kunde inte läsas, så delar är ungefärliga",
+  "56afc7d82fa53d05": "Spela upp de senaste 24 timmarna",
+  "e4736b980def4417": "Behövde dig",
+  "ff1728d6a7065373": "Arbetar",
+  "3d41cc1139ee6de7": "Klar",
+  "7cda14a9e8aaefb0": "Stoppad",
+  "057821f0ce6191cc": "Uppdrag",
+  "99326a919f009ddf": "Öppna dess tråd",
+  "40dc10a5e8f0f5c9": "Tillbaka till planeten",
+  "9d187fcf6068dec4": "Visa i galaxen",
+  "2e3c7380a41e9168": "Sväva över andra appar",
+  "9991e611667cdd2c": "Galaxen kunde inte sväva",
+  "c56821d2ab05b5f8": "Ingen agent arbetar",
+  "cd95fa8d448cef0a": "Det gick inte att skicka meddelandet.",
+  "6848dc2a43cb8d39": "Meddelande till den här agenten",
+  "1063dfe6cac1d02a": "Köa ett uppföljningsmeddelande",
+  "e2a1b49e491e7062": "Skicka ett uppföljningsmeddelande",
+  "3c1b66a2c683daa3": "Skicka",
+  "5fd3e9d8430ef53c": "I kö",
+  "d97bcd4bec954618": [["count"], " avslutade på 30 dagar"],
+  "099f3d014055d5bd": ["Tillbaka till ", ["title"]],
+  "edd0a54699474cc6": [["percent"], "% av ", ["limit"], " använt"]
 }
