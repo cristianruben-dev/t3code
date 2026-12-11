@@ -541,7 +541,7 @@ export function UsagePage() {
         </header>
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
-          <WorkspacePageContainer width="wide">
+          <WorkspacePageContainer width="full" className="sm:px-8">
             {accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (
@@ -621,6 +621,10 @@ export function UsagePage() {
   );
 }
 
+/** A hairline between sections, so the page reads as one sheet instead of a stack of cards. */
+const USAGE_SECTIONS_CLASS =
+  "flex flex-col gap-8 [&>section+section]:border-t [&>section+section]:border-border/60 [&>section+section]:pt-8";
+
 function UsageOverview({
   merged,
   shownWindow,
@@ -693,7 +697,7 @@ function UsageOverview({
   const rankedProviders = rankProvidersByMetric(activeProviders, merged.providers, metric);
 
   return (
-    <div aria-busy={loadingPartial} className="flex flex-col gap-6">
+    <div aria-busy={loadingPartial} className={USAGE_SECTIONS_CLASS}>
       {sourceMessages.map((message) => (
         <p key={message} className="mb-4 text-sm text-muted-foreground">
           {message}
@@ -1454,7 +1458,7 @@ function UsageProviderFilter({
 function UsageSkeleton() {
   const gt = useGT();
   return (
-    <>
+    <div className={USAGE_SECTIONS_CLASS}>
       <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-1">
@@ -1517,7 +1521,7 @@ function UsageSkeleton() {
         </div>
         <Skeleton className="h-44" />
       </section>
-    </>
+    </div>
   );
 }
 
