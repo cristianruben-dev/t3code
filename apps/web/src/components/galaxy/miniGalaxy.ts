@@ -258,6 +258,7 @@ function createSession(): Session {
   };
   const stop = () => {
     stopped = true;
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Worker ports do not accept a target origin
     worker.postMessage("stop");
     worker.terminate();
     galaxy?.destroy();
@@ -277,6 +278,7 @@ function createSession(): Session {
     if (made === null) throw new Error("This window cannot draw the galaxy.");
     galaxy = made;
     apply();
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Worker ports do not accept a target origin
     worker.postMessage("start");
   });
   // Entering needs the user's click, so the window is asked for before anything else is awaited.

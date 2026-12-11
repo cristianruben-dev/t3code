@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off -- Day grouping follows the user's local calendar.
 export const FINISHED_WINDOW_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
