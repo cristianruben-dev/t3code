@@ -51,6 +51,7 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { HeaderPlanet } from "../galaxy/HeaderPlanet";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -349,6 +350,9 @@ export const ChatHeader = memo(function ChatHeader({
           </>
         ) : null}
         <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
+          {isServerThread && !parentThreadLink ? (
+            <HeaderPlanet threadRef={activeThreadRef} />
+          ) : null}
           {renamingTitle !== null ? (
             <input
               autoFocus

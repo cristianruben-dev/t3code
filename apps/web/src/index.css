@@ -2859,6 +2859,80 @@ code {
   outline: none;
 }
 
+/* Space is dark whatever the theme, so what stands on it has its own colors. */
+@utility galaxy-stage {
+  --background: #060a13;
+  --foreground: #eef4fc;
+  --contrast-foreground: #eef4fc;
+  --card: #0d1524;
+  --card-foreground: #eef4fc;
+  --popover: #121b2c;
+  --popover-foreground: #eef4fc;
+  --muted: #18233a;
+  --muted-foreground: #a9bdd8;
+  --contrast-muted-foreground: #a9bdd8;
+  --accent: #1d2a44;
+  --accent-foreground: #eef4fc;
+  --secondary: #1d2a44;
+  --secondary-foreground: #eef4fc;
+  --sidebar: #0d1524;
+  --sidebar-foreground: #eef4fc;
+  --border: rgb(255 255 255 / 12%);
+  --input: rgb(255 255 255 / 16%);
+  --ring: #f5bd68;
+  --primary: #f5bd68;
+  --primary-foreground: #1a1408;
+  --warning-foreground: #f5bd68;
+
+  /* A light theme's own glass is pale. */
+  :root:not(.dark) & .dropdown-glass {
+    background: color-mix(in srgb, var(--popover) 96%, transparent) !important;
+    border-color: var(--border) !important;
+  }
+
+  --info: #6fb0ff;
+  --success: #5fdca8;
+  --destructive: #ff8b92;
+  color-scheme: dark;
+}
+
+/* Joins a planet to its card; the canvas says on which side and how high. */
+@utility galaxy-card-tie {
+  top: var(--card-anchor);
+  visibility: hidden;
+
+  [data-side="right"] > & {
+    visibility: visible;
+    right: 100%;
+  }
+  [data-side="left"] > & {
+    visibility: visible;
+    left: 100%;
+  }
+}
+
+@utility galaxy-card-rise {
+  transform-origin: 50% var(--card-anchor);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: galaxy-card-rise 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@keyframes galaxy-card-rise {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+@utility galaxy-label {
+  text-shadow:
+    0 0 4px #060a13,
+    0 0 10px #060a13,
+    0 1px 14px #060a13;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .home-rise {
     animation: home-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;

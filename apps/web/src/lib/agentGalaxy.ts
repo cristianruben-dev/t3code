@@ -1,0 +1,1457 @@
+import { observeResize } from "./observeResize";
+import {
+  bodyMotion,
+  galaxyLayout,
+  hashKey,
+  labelSpot,
+  placeLabels,
+  type LabelBox,
+  type LabelSide,
+} from "./agentGalaxy.logic";
+import * as shaders from "./agentGalaxy.shaders";
+
+export type GalaxyStatus = "needsYou" | "working" | "failed" | "limited" | "done" | "idle";
+export type GalaxyMoonTone = "attention" | "active" | "done" | "failed" | "stopped";
+
+export interface GalaxyMoon {
+  readonly key: string;
+  readonly tone: GalaxyMoonTone;
+}
+
+/** A task the user finished: a star in the sky that stays for a while. */
+export interface GalaxyTrophy {
+  readonly key: string;
+  readonly daysAgo: number;
+}
+
+export interface GalaxyPlanet {
+  readonly key: string;
+  readonly status: GalaxyStatus;
+}
+
+export interface GalaxyLink {
+  readonly from: string;
+  readonly to: string;
+}
+
+export interface GalaxyScene {
+  readonly planets: readonly GalaxyPlanet[];
+  /** Planets joined by a beam. */
+  readonly links: readonly GalaxyLink[];
+}
+
+/** Where a planet is on the canvas, in CSS pixels. */
+export interface GalaxyPlace {
+  readonly key: string;
+  readonly status: GalaxyStatus;
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}
+
+/** The elements that follow a planet: what can be pressed, and the text under it. */
+export interface GalaxyElements {
+  readonly hit: HTMLElement;
+  readonly label: HTMLElement;
+}
+
+type Vec = readonly [number, number, number];
+type Rgb = Vec;
+
+interface Moon {
+  readonly key: string;
+  tone: GalaxyMoonTone;
+  readonly seed: number;
+  readonly angle: number;
+  grown: number;
+  position: Vec;
+  size: number;
+}
+
+interface Body {
+  readonly key: string;
+  status: GalaxyStatus;
+  readonly seed: number;
+  leaving: boolean;
+  /** What it moves to; the current values ease to these. */
+  orbit: number;
+  slot: number;
+  radius: number;
+  size: number;
+  at: { angle: number; radius: number; size: number };
+  moons: Moon[];
+  position: Vec;
+  screen: { x: number; y: number; depth: number; size: number };
+  /** Falls to 0 while the planet stands before the one the user looks at. */
+  clear: number;
+  /** Rises to 1 while the user points at it. */
+  pointed: number;
+  /** How full its agent's memory is; the sky over the planet follows. */
+  haze: { now: number; goal: number };
+  labelShown: boolean;
+  labelSide: LabelSide;
+  /** How far from the middle the label starts, in pixels. */
+  labelReach: number;
+}
+
+/** Sparks that fly off a planet. */
+interface Burst {
+  readonly key: string;
+  readonly startedAt: number;
+}
+
+interface Trophy extends GalaxyTrophy {
+  /** From the rim of the galaxy outwards, 0 to 1. */
+  readonly out: number;
+  readonly angle: number;
+  readonly height: number;
+}
+
+interface TrophyShape {
+  readonly points: ReturnType<typeof createShape>;
+  /** Where the stars of each day begin, and how many there are. */
+  readonly days: readonly { readonly first: number; readonly count: number }[];
+}
+
+/** A finished planet's flight to its place in the sky. */
+interface Comet {
+  readonly from: Vec;
+  readonly trophy: Trophy;
+  readonly startedAt: number;
+}
+
+interface MoonElements extends GalaxyElements {
+  readonly planet: string;
+  /** Half the label's width, kept so the frame does not measure it. */
+  half: number;
+}
+
+interface Wave {
+  /** Null for the sun. */
+  readonly key: string | null;
+  readonly color: Rgb;
+  readonly startedAt: number;
+}
+
+const AMBER: Rgb = [1, 0.68, 0.32];
+const BLUE: Rgb = [0.36, 0.66, 1];
+const GREEN: Rgb = [0.25, 0.86, 0.6];
+const RED: Rgb = [1, 0.34, 0.38];
+const GREY: Rgb = [0.4, 0.47, 0.6];
+const STAR: Rgb = [0.75, 0.85, 1];
+const SUN: Pick<Body, "position" | "at"> = {
+  position: [0, 0, 0],
+  at: { angle: 0, radius: 0, size: 1.1 },
+};
+const STATUS_COLOR: Record<GalaxyStatus, Rgb> = {
+  needsYou: AMBER,
+  working: BLUE,
+  failed: RED,
+  limited: AMBER,
+  done: GREEN,
+  idle: GREY,
+};
+const GOLD: Rgb = [1, 0.8, 0.42];
+const MOON_COLOR: Record<GalaxyMoonTone, Rgb> = {
+  attention: AMBER,
+  active: BLUE,
+  done: GREEN,
+  failed: RED,
+  stopped: GREY,
+};
+/** A planet with the lowest number keeps its label when two labels meet. */
+const LABEL_RANK: Record<GalaxyStatus, number> = {
+  needsYou: 1,
+  failed: 2,
+  limited: 2,
+  working: 3,
+  done: 4,
+  idle: 9,
+};
+
+const WAVE_SECONDS = 3;
+const BURST_SECONDS = 1.1;
+const DIVE_MS = 460;
+const LENS = 2.75;
+const FRAME_MS = 30;
+const MAX_MOONS = 8;
+const ROCK = 4;
+const MOON_KINDS = [ROCK, 1, 3, 5];
+const MAX_TROPHIES = 300;
+const TROPHY_DAYS = 30;
+const COMET_SECONDS = 2.2;
+/** What a star keeps of its spot: it turns with the points around it. */
+const TROPHY_SPEED = 0.012;
+
+const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const normal = (a: Vec): Vec => {
+  const length = Math.hypot(...a);
+  return [a[0] / length, a[1] / length, a[2] / length];
+};
+/** A point of a circle that leans by `lean`. */
+const onCircle = (radius: number, angle: number, lean: number): Vec => {
+  const x = Math.cos(angle) * radius;
+  return [x * Math.cos(lean), x * Math.sin(lean), Math.sin(angle) * radius];
+};
+const turn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+interface Program {
+  readonly program: WebGLProgram;
+  readonly at: Record<string, WebGLUniformLocation | null>;
+}
+
+function createProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): Program {
+  const program = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, vertex],
+    [gl.FRAGMENT_SHADER, fragment],
+  ] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, shaders.HEAD + source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.bindAttribLocation(program, 0, "a");
+  gl.bindAttribLocation(program, 1, "b");
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+    throw new Error(gl.getProgramInfoLog(program) ?? "The galaxy's shader did not link.");
+  }
+  const at: Program["at"] = {};
+  for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i += 1) {
+    const { name } = gl.getActiveUniform(program, i)!;
+    at[name] = gl.getUniformLocation(program, name);
+  }
+  return { program, at };
+}
+
+function createShape(gl: WebGL2RenderingContext, data: number[], size: number, extra = 0) {
+  const vertices = gl.createVertexArray();
+  gl.bindVertexArray(vertices);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  const stride = (size + extra) * 4;
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, size, gl.FLOAT, false, stride, 0);
+  if (extra > 0) {
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, extra, gl.FLOAT, false, stride, size * 4);
+  }
+  return { vertices, buffer, count: data.length / (size + extra) };
+}
+
+/** Everything the graphics card holds; made again when it loses its context. */
+function createResources(gl: WebGL2RenderingContext) {
+  let seed = 7;
+  const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
+  const bell = () => (random() + random() + random() - 1.5) / 1.5;
+
+  // Each point: radius, angle, height, speed; then red, green, blue, size.
+  const spiral: number[] = [];
+  for (let i = 0; i < 11_000; i += 1) {
+    const r = 0.7 + random() ** 1.7 * 15.5;
+    const stray = random() < 0.18 ? random() * Math.PI * 2 : 0;
+    const arm = random() < 0.5 ? 0 : Math.PI;
+    const angle = arm + Math.log(r + 0.6) * 2.35 + bell() * (0.3 + 0.35 / r) + stray;
+    const warm = Math.max(0, 1 - r / 4.5);
+    const light = (0.22 + random() * 0.62) * (1.15 - r / 19);
+    const color =
+      random() < 0.05 ? [1, 0.62, 0.25] : [0.3 + warm * 0.7, 0.55 + warm * 0.3, 1 - warm * 0.25];
+    spiral.push(r / 16, angle, bell() * (0.18 + 0.9 * Math.exp(-r * 0.9)), 0.035);
+    spiral.push(...color.map((part) => part * light), random() < 0.04 ? 3.4 : 1 + random() * 1.2);
+  }
+  const stars: number[] = [];
+  for (let i = 0; i < 900; i += 1) {
+    const light = 0.25 + random() * 0.6;
+    stars.push(random(), random() * Math.PI * 2, bell(), 0);
+    stars.push(light * 0.8, light * 0.9, light, 3 + random() * 4);
+  }
+  const belt: number[] = [];
+  for (let i = 0; i < 1_500; i += 1) {
+    const light = 0.14 + random() * 0.3;
+    belt.push(bell(), random() * Math.PI * 2, bell() * 0.25, 0.012);
+    belt.push(light * 0.75, light * 0.85, light, 1 + random() * 1.4);
+  }
+  const ribbon: number[] = [];
+  for (let i = 0; i <= 180; i += 1) {
+    const angle = (i / 180) * Math.PI * 2;
+    ribbon.push(angle, -1, angle, 1);
+  }
+  const { BILLBOARD, NOISE } = shaders;
+  return {
+    sky: createProgram(gl, shaders.FULL_VERTEX, NOISE + shaders.SKY),
+    cells: createProgram(gl, shaders.FULL_VERTEX, shaders.CELLS),
+    points: createProgram(gl, shaders.POINTS_VERTEX, shaders.POINTS),
+    planet: createProgram(gl, BILLBOARD, NOISE + shaders.PLANET),
+    glow: createProgram(gl, BILLBOARD, shaders.GLOW),
+    ribbon: createProgram(gl, shaders.RIBBON_VERTEX, shaders.RIBBON),
+    ring: createProgram(gl, shaders.RING_VERTEX, shaders.RING),
+    beam: createProgram(gl, shaders.BEAM_VERTEX, shaders.BEAM),
+    sparks: createProgram(gl, shaders.SPARKS_VERTEX, shaders.SPARKS),
+    threads: createProgram(gl, shaders.POINTS_VERTEX, shaders.THREADS),
+    comet: createProgram(gl, shaders.COMET_VERTEX, shaders.BEAM),
+    quad: createShape(gl, [-1, -1, 1, -1, -1, 1, 1, 1], 2),
+    full: createShape(gl, [-1, -1, 3, -1, -1, 3], 2),
+    spiral: createShape(gl, spiral, 4, 4),
+    stars: createShape(gl, stars, 4, 4),
+    belt: createShape(gl, belt, 4, 4),
+    band: createShape(gl, ribbon, 2),
+    beads: createShape(gl, Array.from({ length: 64 }, (_, i) => [i / 64, 0]).flat(), 2),
+    skyImage: gl.createTexture(),
+    skyBuffer: gl.createFramebuffer(),
+  };
+}
+
+/**
+ * Draws the agents as planets that orbit, closest to the sun those that wait for the user. The
+ * caller owns the elements over the planets; this moves them. It paints while the window shows, or
+ * only on a change when the user asks for less motion. Null without WebGL 2.
+ */
+export function createAgentGalaxy(
+  canvas: HTMLCanvasElement,
+  options: {
+    startAt?: number;
+    insets?: { top: number; bottom: number };
+    /** Runs right after each paint, while the canvas still holds it. */
+    onFrame?: (planets: readonly GalaxyPlace[]) => void;
+  } = {},
+) {
+  const context = canvas.getContext("webgl2", { antialias: true, alpha: false });
+  if (context === null) return null;
+  const gl = context;
+  const stage = canvas.parentElement!;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const abort = new AbortController();
+  const listen = { signal: abort.signal };
+
+  let resources = createResources(gl);
+  let lost = false;
+  let frame = 0;
+  let ticking = false;
+  let last = 0;
+  let time = options.startAt ?? 0;
+  /** The orbits' own clock: it slows down while the user looks at one planet. */
+  let orbitTime = time;
+  let labelsAt = 0;
+  let width = 0;
+  /** Room for the controls over the sky. */
+  const insets = { top: 0, bottom: 0, ...options.insets };
+  let height = 0;
+  let focused: string | null = null;
+  let hovered: string | null = null;
+  let pressed: string | null = null;
+  let diving = false;
+  /** 1 while the planets move, 0 while the user points at one of them. */
+  let flow = 1;
+  /** Rises to 1 while one planet is in the spotlight. */
+  let spotlight = 0;
+  let moonTime = time;
+  let flaredAt = Number.NEGATIVE_INFINITY;
+  let bursts: Burst[] = [];
+  let lateScene: GalaxyScene | null = null;
+  let card: HTMLElement | null = null;
+  let cardSize = { width: 0, height: 0 };
+  const hoverListeners = new Set<() => void>();
+  let focusedMoon: string | null = null;
+  let hoveredMoon: string | null = null;
+  /** 1 while the moons move, 0 while the user looks at one of them. */
+  let moonFlow = 1;
+  /** How bright the sun is; it fades as the user's plan runs out. */
+  const sun = { now: 1, goal: 1 };
+  let trophies: readonly Trophy[] = [];
+  let trophyShape: TrophyShape | null = null;
+  let comets: Comet[] = [];
+  let links: readonly GalaxyLink[] = [];
+  let layout = galaxyLayout({ counts: [], idle: 0 });
+  let waves: Wave[] = [];
+  let settling = 2;
+  const bodies = new Map<string, Body>();
+  const elements = new Map<string, GalaxyElements>();
+  const moonLists = new Map<string, readonly GalaxyMoon[]>();
+  const moonElements = new Map<string, MoonElements>();
+  const hazes = new Map<string, number>();
+  const labelSizes = new Map<string, { width: number; height: number }>();
+
+  const camera = { yaw: 0.12, pitch: 0.52, distance: 0, target: [0, 0, 0] as Vec };
+  const wanted = { yaw: 0.12, pitch: 0.52, zoom: 1 };
+  let eye: Vec = [0, 0, 0];
+  let right: Vec = [1, 0, 0];
+  let up: Vec = [0, 1, 0];
+  let forward: Vec = [0, 0, -1];
+  let lensX = LENS;
+  let pixelRatio = 1;
+
+  function toScreen(point: Vec) {
+    const view = add(point, eye, -1);
+    const depth = dot(view, forward);
+    return {
+      x: (((dot(view, right) * lensX) / depth) * 0.5 + 0.5) * width,
+      y: (0.5 - ((dot(view, up) * LENS) / depth) * 0.5) * height,
+      depth,
+      scale: (LENS / depth) * height * 0.5,
+    };
+  }
+
+  function moveCamera(seconds: number) {
+    const ease = calm.matches ? 1 : 1 - Math.exp(-seconds * (diving ? 6 : 3.2));
+    const body = focused === null ? undefined : bodies.get(focused);
+    const moon = body?.moons.find((option) => option.key === focusedMoon);
+    if (drag === null && !calm.matches && !body) wanted.yaw += seconds * 0.012 * flow;
+    const pitch = body ? Math.min(wanted.pitch, 0.3) : wanted.pitch;
+    // Far enough for the whole system, whichever side of the window is the tight one.
+    const reach = layout.reach;
+    const fit = Math.max(
+      reach * (Math.cos(pitch) + (Math.sin(pitch) * LENS) / 0.9),
+      (reach * LENS * height) / Math.max(width, 1) / 0.86,
+      16,
+    );
+    const near = moon ? Math.max(moon.size, 0.06) : body ? Math.max(body.at.size, 0.4) : 0;
+    const distance = body ? near * (diving ? 1.3 : 8.4) : fit * wanted.zoom;
+    const target: Vec = moon?.position ?? body?.position ?? [0, -reach * 0.07, 0];
+    if (camera.distance === 0) camera.distance = calm.matches ? distance : distance * 1.6;
+    camera.yaw += (wanted.yaw - camera.yaw) * Math.min(ease * 1.6, 1);
+    camera.pitch += (pitch - camera.pitch) * ease;
+    camera.distance += (distance - camera.distance) * ease;
+    camera.target = add(camera.target, add(target, camera.target, -1), ease);
+    const level = Math.cos(camera.pitch);
+    const out: Vec = [
+      level * Math.sin(camera.yaw),
+      Math.sin(camera.pitch),
+      level * Math.cos(camera.yaw),
+    ];
+    eye = add(camera.target, out, camera.distance);
+    forward = [-out[0], -out[1], -out[2]];
+    right = normal(cross(forward, [0, 1, 0]));
+    up = cross(right, forward);
+    lensX = LENS / (width / height);
+  }
+
+  function moveBodies(seconds: number) {
+    const ease = calm.matches ? 1 : 1 - Math.exp(-seconds * 2.4);
+    const front = focused === null ? undefined : bodies.get(focused);
+    for (const body of bodies.values()) {
+      const orbit = layout.orbits[body.orbit];
+      if (orbit && !body.leaving) {
+        const goal = orbit.phase + orbitTime * orbit.speed + body.slot;
+        body.at.angle += turn(goal - body.at.angle) * ease;
+      }
+      body.at.radius += (body.radius - body.at.radius) * ease;
+      const point = hovered === body.key ? 1 : 0;
+      const quick = calm.matches ? 1 : 1 - Math.exp(-seconds * 11);
+      body.pointed += (point - body.pointed) * quick;
+      const held = pressed === body.key ? 0.86 : 1;
+      // The sun's flare lifts each planet as it passes.
+      const flare = 0.35 * Math.exp(-(((time - flaredAt) * 9 - body.at.radius) ** 2) / 4);
+      const size = body.leaving ? 0 : body.size * (1 + point * 0.12 + flare) * held;
+      const pace = body.leaving || body.at.size < body.size * 0.7 ? ease : quick;
+      body.at.size += (size - body.at.size) * pace;
+      body.haze.now += (body.haze.goal - body.haze.now) * ease;
+      if (body.leaving && body.at.size < 0.02) {
+        bodies.delete(body.key);
+        continue;
+      }
+      const { lean, lift } = bodyMotion(body.seed, body.status === "idle");
+      const spot = onCircle(body.at.radius, body.at.angle, orbit?.lean ?? lean);
+      body.position = [spot[0], spot[1] + lift, spot[2]];
+      const { x, y, depth, scale } = toScreen(body.position);
+      body.screen = { x, y, depth, size: body.at.size * scale };
+      const hides = front !== undefined && front !== body && depth < front.screen.depth + 1;
+      body.clear += ((hides ? 0 : 1) - body.clear) * ease;
+      body.moons.forEach((moon, index) => {
+        moon.grown = calm.matches ? 1 : Math.min(1, moon.grown + seconds * 0.8);
+        const grown = 1 - (1 - Math.max(moon.grown, 0)) ** 3;
+        const { radius, speed, lean } = moonOrbit(body, index);
+        const angle = moon.angle + moonTime * speed;
+        moon.position = add(body.position, onCircle(radius * grown, angle, lean));
+        const lit = moon.key === hoveredMoon ? 1.25 : 1;
+        moon.size = body.at.size * 0.2 * grown * lit + 0.001;
+      });
+    }
+  }
+
+  function use(program: Program) {
+    const { at } = program;
+    gl.useProgram(program.program);
+    gl.uniform3fv(at.uC ?? null, eye);
+    gl.uniform3fv(at.uR ?? null, right);
+    gl.uniform3fv(at.uU ?? null, up);
+    gl.uniform3fv(at.uF ?? null, forward);
+    gl.uniform2f(at.uP ?? null, lensX, LENS);
+    gl.uniform1f(at.uT ?? null, time);
+    gl.uniform1f(at.uD ?? null, pixelRatio);
+    return {
+      float: (name: string, value: number) => gl.uniform1f(at[name] ?? null, value),
+      int: (name: string, value: number) => gl.uniform1i(at[name] ?? null, value),
+      vec: (name: string, value: Vec) => gl.uniform3fv(at[name] ?? null, value),
+      vec2: (name: string, x: number, y: number) => gl.uniform2f(at[name] ?? null, x, y),
+      vec4: (name: string, x: number, y: number, z: number, w: number) =>
+        gl.uniform4f(at[name] ?? null, x, y, z, w),
+    };
+  }
+
+  function resize() {
+    pixelRatio = Math.min(devicePixelRatio || 1, 1.5);
+    const w = Math.round(width * pixelRatio);
+    const h = Math.round(height * pixelRatio);
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
+  }
+
+  /** The sky is made of big pixels, so it is drawn small and then enlarged. */
+  function drawSky() {
+    const { sky, cells, full, skyImage, skyBuffer } = resources;
+    const cell = Math.max(2, Math.round(4 * pixelRatio));
+    const columns = Math.ceil(canvas.width / cell);
+    const rows = Math.ceil(canvas.height / cell);
+    gl.bindVertexArray(full.vertices);
+    gl.bindTexture(gl.TEXTURE_2D, skyImage);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, columns, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, skyBuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, skyImage, 0);
+    gl.viewport(0, 0, columns, rows);
+    const set = use(sky);
+    set.vec2("uV", columns, rows);
+    const wave = waves.at(-1);
+    const body = wave?.key == null ? undefined : bodies.get(wave.key);
+    const source = wave?.key === null ? toScreen([0, 0, 0]) : body?.screen;
+    if (wave && source) {
+      const progress = (time - wave.startedAt) / WAVE_SECONDS;
+      const scale = pixelRatio / cell;
+      set.vec4(
+        "uW",
+        source.x * scale,
+        (height - source.y) * scale,
+        progress * columns * 1.05,
+        (1 - progress) ** 2 * 1.1,
+      );
+      set.vec("uWc", wave.color);
+    } else {
+      set.vec4("uW", 0, 0, 0, 0);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    use(cells).int("uCell", cell);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** What is not under the pointer steps back. */
+  function lightOf(body: Body) {
+    return 1 - 0.55 * spotlight * (1 - body.pointed);
+  }
+
+  /** Far to near, so a moon passes behind its planet and in front of it. */
+  function drawSpheres() {
+    const spheres: Array<{
+      at: Vec;
+      size: number;
+      kind: number;
+      spin: number;
+      seed: number;
+      tint: Rgb;
+      tinted: number;
+      haze: number;
+      storm: number;
+      alpha: number;
+      light: number;
+    }> = [];
+    for (const body of bodies.values()) {
+      const idle = body.status === "idle";
+      const { kind } = bodyMotion(body.seed, idle);
+      spheres.push({
+        at: body.position,
+        size: body.at.size,
+        kind,
+        spin: time * 0.12 + (body.seed % 63) / 10,
+        seed: (body.seed >>> 5) % 41,
+        tint: RED,
+        tinted: body.status === "failed" ? 0.5 : 0,
+        haze: body.haze.now,
+        storm: body.status === "failed" ? 1 : body.status === "limited" ? 0.55 : 0,
+        alpha: body.clear,
+        light: lightOf(body),
+      });
+      body.moons.forEach((moon, index) => {
+        spheres.push({
+          at: moon.position,
+          size: moon.size,
+          kind: MOON_KINDS[moon.seed % MOON_KINDS.length]!,
+          spin: time * 0.3 + index * 3,
+          seed: (moon.seed >>> 5) % 41,
+          tint: MOON_COLOR[moon.tone],
+          tinted: focusedMoon === null ? 0.7 : 0.35,
+          haze: 0,
+          storm: moon.tone === "failed" ? 1 : 0,
+          alpha: body.clear,
+          light: lightOf(body),
+        });
+      });
+    }
+    const depth = (point: Vec) => dot(add(point, eye, -1), forward);
+    const set = use(resources.planet);
+    gl.bindVertexArray(resources.quad.vertices);
+    for (const sphere of spheres.sort((a, b) => depth(b.at) - depth(a.at))) {
+      if (sphere.alpha < 0.02) continue;
+      set.vec("uO", sphere.at);
+      set.float("uS", sphere.size);
+      set.int("uK", sphere.kind);
+      set.float("uSp", sphere.spin);
+      set.float("uSeed", sphere.seed);
+      set.vec("uTint", sphere.tint);
+      set.float("uTinted", sphere.tinted);
+      set.float("uAlpha", sphere.alpha);
+      set.float("uLight", sphere.light);
+      set.float("uHaze", sphere.haze);
+      set.float("uStorm", sphere.storm);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  }
+
+  function drawOrbits() {
+    const { ribbon, band } = resources;
+    const set = use(ribbon);
+    gl.bindVertexArray(band.vertices);
+    const thick = 0.032 * (camera.distance / 25);
+    const draw = (
+      at: Vec,
+      shape: { radius: number; lean: number; thick: number },
+      color: Rgb,
+      trail: { from: number; light: number; base: number; gap?: number; length?: number },
+    ) => {
+      set.vec("uO", at);
+      set.vec4("uQ", shape.radius, shape.thick, shape.lean, trail.from);
+      set.vec("uG", color);
+      set.vec("uB", [trail.base, trail.light, trail.gap ?? 0]);
+      set.float("uL", trail.length ?? Math.PI * 2);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, band.count);
+    };
+    const target = hovered === null ? undefined : bodies.get(hovered);
+    layout.orbits.forEach((orbit, index) => {
+      if (orbit.belt) return;
+      const color = orbit.group === 0 ? AMBER : BLUE;
+      const chosen = target?.orbit === index;
+      const base = chosen ? 0.1 + 0.4 * spotlight : 0.1 - 0.05 * spotlight;
+      draw([0, 0, 0], { ...orbit, thick }, color, { from: 0, light: 0, base });
+    });
+    for (const body of bodies.values()) {
+      const orbit = layout.orbits[body.orbit];
+      if (orbit && body.status === "working") {
+        const shape = { radius: body.at.radius, lean: orbit.lean, thick };
+        draw([0, 0, 0], shape, BLUE, {
+          from: body.at.angle,
+          light: 0.75 * lightOf(body),
+          base: 0,
+          gap: body.at.size / body.at.radius,
+          length: (Math.PI * 2 - 0.01) / orbit.count - body.size / orbit.radius,
+        });
+      }
+      body.moons.forEach((moon, index) => {
+        const { radius, speed, lean } = moonOrbit(body, index);
+        const shape = { radius, lean, thick: 0.012 * Math.max(1, camera.distance / 14) };
+        const from = moon.angle + moonTime * speed;
+        const light = 0.5 * Math.max(moon.grown, 0) * body.clear;
+        draw(body.position, shape, MOON_COLOR[moon.tone], { from, light, base: light * 0.12 });
+      });
+    }
+  }
+
+  function drawPoints() {
+    const { points, spiral, stars, belt } = resources;
+    const set = use(points);
+    const draw = (shape: typeof spiral, from: number, spread: number, rise: number) => {
+      set.vec("uSc", [from, spread, rise]);
+      gl.bindVertexArray(shape.vertices);
+      gl.drawArrays(gl.POINTS, 0, shape.count);
+    };
+    draw(spiral, 0, layout.reach * 1.05, 1);
+    draw(stars, 55, 35, 60);
+    if (layout.belt !== null) draw(belt, layout.belt, 1.1, 1);
+    if (trophyShape === null) return;
+    const { points: gold, days } = trophyShape;
+    draw(gold, layout.reach * 1.06, layout.reach * 0.5, 1);
+    use(resources.threads).vec("uSc", [layout.reach * 1.06, layout.reach * 0.5, 1]);
+    for (const { first, count } of days) gl.drawArrays(gl.LINE_STRIP, first, count);
+  }
+
+  function trophySpot({ out, angle, height: rise }: Trophy): Vec {
+    const radius = layout.reach * (1.06 + out * 0.5);
+    const turned = angle + time * TROPHY_SPEED;
+    return [Math.cos(turned) * radius, rise, Math.sin(turned) * radius];
+  }
+
+  function drawComets() {
+    const set = use(resources.comet);
+    gl.bindVertexArray(resources.beads.vertices);
+    for (const comet of comets) {
+      set.vec("uA", comet.from);
+      set.vec("uZ", trophySpot(comet.trophy));
+      set.float("uB", (time - comet.startedAt) / COMET_SECONDS);
+      gl.drawArrays(gl.POINTS, 0, resources.beads.count);
+    }
+  }
+
+  /** The stars of one day hang together, and a thin line joins them. */
+  function setTrophies(list: readonly GalaxyTrophy[]) {
+    const known = new Set(trophies.map((trophy) => trophy.key));
+    const firstTime = trophyShape === null;
+    trophies = list.slice(-MAX_TROPHIES).map(({ key, daysAgo }) => {
+      const seed = hashKey(key);
+      const stray = ((seed % 97) / 97 - 0.5) * 2;
+      return {
+        key,
+        daysAgo,
+        out: ((seed >>> 7) % 89) / 89,
+        angle: (daysAgo / TROPHY_DAYS) * Math.PI * 2 + stray * 0.075,
+        height: (((seed >>> 13) % 83) / 83 - 0.4) * 2.4,
+      };
+    });
+    const sorted = trophies.toSorted((a, b) => a.daysAgo - b.daysAgo || a.angle - b.angle);
+    const days: Array<{ first: number; count: number }> = [];
+    sorted.forEach((trophy, index) => {
+      const day = days.at(-1);
+      if (day && sorted[day.first]!.daysAgo === trophy.daysAgo) day.count += 1;
+      else days.push({ first: index, count: 1 });
+    });
+    const data = sorted.flatMap(({ out, angle, height: rise, daysAgo }) => {
+      const light = 1.5 - (daysAgo / TROPHY_DAYS) * 0.6;
+      const color = GOLD.map((part) => part * light);
+      return [out, angle, rise, TROPHY_SPEED, ...color, daysAgo === 0 ? 20 : 13];
+    });
+    if (trophyShape) {
+      gl.deleteVertexArray(trophyShape.points.vertices);
+      gl.deleteBuffer(trophyShape.points.buffer);
+    }
+    trophyShape = { points: createShape(gl, data, 4, 4), days };
+    if (!firstTime && !calm.matches) {
+      for (const trophy of trophies) {
+        if (known.has(trophy.key)) continue;
+        const from = bodies.get(trophy.key)?.position ?? [0, 0, 0];
+        comets.push({ from, trophy, startedAt: time });
+      }
+    }
+    paint(2);
+  }
+
+  function drawLinks() {
+    const set = use(resources.beam);
+    gl.bindVertexArray(resources.beads.vertices);
+    for (const link of links) {
+      const from = bodies.get(link.from);
+      const to = bodies.get(link.to);
+      if (!from || !to) continue;
+      set.vec("uA", from.position);
+      set.vec("uZ", to.position);
+      gl.drawArrays(gl.POINTS, 0, resources.beads.count);
+    }
+  }
+
+  function glows() {
+    const set = use(resources.glow);
+    gl.bindVertexArray(resources.quad.vertices);
+    return (at: Vec, size: number, color: Rgb, light: number, mode: number) => {
+      set.vec("uO", at);
+      set.float("uS", size);
+      set.vec("uG", color);
+      set.float("uB", light);
+      set.int("uM", mode);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+  }
+
+  /** Under the planets, so their edges stay clean. */
+  function drawHalos() {
+    const draw = glows();
+    for (const body of bodies.values()) {
+      if (body.status === "idle") continue;
+      const beat = body.status === "needsYou" ? 1.05 + 0.4 * Math.sin(time * 3.2) : 0.5;
+      const light = (body.key === focused ? beat * 0.45 : beat) * body.clear * lightOf(body);
+      draw(body.position, body.at.size * 2.35, STATUS_COLOR[body.status], light, 1);
+    }
+  }
+
+  function drawGlows() {
+    const draw = glows();
+    const flash = 1 - 0.5 * spotlight + 0.9 * Math.exp(-Math.max(time - flaredAt, 0) * 2.2);
+    const light = sun.now * flash * (0.85 + 0.06 * Math.sin(time * 1.4));
+    // A tired sun is small and red.
+    const color: Rgb = [1, 0.3 + 0.36 * sun.now, 0.1 + 0.24 * sun.now];
+    draw([0, 0, 0], 2.4 + 1.1 * sun.now, color, light, 3);
+    draw([0, 0, 0], 9, [0.16, 0.36, 0.8], 0.22, 0);
+    gl.disable(gl.DEPTH_TEST);
+    for (const body of bodies.values()) {
+      if (body.pointed < 0.02 || body.key === focused) continue;
+      const color = body.status === "idle" ? STAR : STATUS_COLOR[body.status];
+      const least = (17 * body.at.size) / Math.max(body.screen.size, 1);
+      const size = Math.max(body.at.size, least) * (2.6 - 0.9 * body.pointed);
+      draw(body.position, size, color, body.pointed, 4);
+    }
+    const front = focused === null ? undefined : bodies.get(focused);
+    for (const moon of front?.moons ?? []) {
+      if (moon.key !== hoveredMoon || moon.key === focusedMoon) continue;
+      draw(moon.position, moon.size * 2, MOON_COLOR[moon.tone], 0.9, 4);
+    }
+    for (const comet of comets) {
+      const landed = (time - comet.startedAt) / COMET_SECONDS - 0.75;
+      if (landed < 0) continue;
+      draw(trophySpot(comet.trophy), 1.6, GOLD, Math.max(0, 1 - landed * 4) * 1.6, 0);
+    }
+    for (const wave of waves) {
+      const body = wave.key === null ? SUN : bodies.get(wave.key);
+      if (!body) continue;
+      const progress = (time - wave.startedAt) / WAVE_SECONDS;
+      const spread = 1 - (1 - progress) ** 3;
+      const reach = wave.key === null ? 14 : wave.key === focused ? 2.6 : 8;
+      const size = body.at.size * (1.2 + spread * reach);
+      draw(body.position, size, wave.color, (1 - progress) ** 2 * 0.55, 2);
+    }
+  }
+
+  function drawBursts() {
+    const set = use(resources.sparks);
+    gl.bindVertexArray(resources.beads.vertices);
+    for (const burst of bursts) {
+      const body = bodies.get(burst.key);
+      if (!body) continue;
+      set.vec("uO", body.position);
+      set.float("uS", body.at.size);
+      set.vec("uG", body.status === "idle" ? STAR : STATUS_COLOR[body.status]);
+      set.float("uB", (time - burst.startedAt) / BURST_SECONDS);
+      gl.drawArrays(gl.POINTS, 0, resources.beads.count);
+    }
+  }
+
+  function moveElements(now: number) {
+    if (now - labelsAt > 150 || settling > 0) {
+      labelsAt = now;
+      const boxes: LabelBox[] = [];
+      for (const body of bodies.values()) {
+        const size = labelSizes.get(body.key);
+        if (!size || body.leaving) continue;
+        const pointed = body.key === hovered;
+        // The card of the planet under the pointer names it.
+        if (focused !== null || body.status === "idle" || pointed) continue;
+        const ringed = bodyMotion(body.seed, false).ringed;
+        body.labelReach = body.screen.size * (ringed ? 1.35 : 1);
+        boxes.push({
+          key: body.key,
+          ...body.screen,
+          size: body.labelReach,
+          ...size,
+          rank: LABEL_RANK[body.status],
+          must: body.status === "needsYou",
+          side: body.labelShown ? body.labelSide : null,
+        });
+      }
+      const sun = toScreen([0, 0, 0]);
+      const planets = [...bodies.values()]
+        .filter((body) => body.status !== "idle")
+        .map(({ key, screen }) => ({ key, ...screen }));
+      const placed = placeLabels(
+        boxes,
+        planets,
+        { x: sun.x, y: sun.y, size: sun.scale * 1.2 },
+        { width, top: insets.top, bottom: height - insets.bottom },
+      );
+      for (const body of bodies.values()) {
+        const side = placed.get(body.key);
+        body.labelShown = side !== undefined;
+        if (side) body.labelSide = side;
+      }
+    }
+    for (const body of bodies.values()) {
+      const element = elements.get(body.key);
+      if (!element) continue;
+      const { x, y, depth, size } = body.screen;
+      const reachable =
+        (focused === null || (focused === body.key && focusedMoon === null)) &&
+        !diving &&
+        depth > 1 &&
+        !body.leaving;
+      const radius = Math.max(size + 5, 18);
+      element.hit.style.transform = `translate(${x}px, ${y}px) scale(${radius / 50})`;
+      element.hit.style.zIndex = String(Math.round(400 - depth * 4));
+      element.hit.style.visibility = reachable ? "visible" : "hidden";
+      const label = labelSizes.get(body.key);
+      if (!label) continue;
+      const { left, top } = labelSpot(
+        { x, y, size: body.labelReach, ...label },
+        body.labelSide,
+        width,
+      );
+      element.label.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+      element.label.style.opacity =
+        body.labelShown && reachable ? String(1 - 0.65 * spotlight) : "0";
+    }
+    moveCard();
+    moveMoonElements();
+  }
+
+  function moveMoonElements() {
+    const taken: Array<{ x: number; y: number; half: number }> = [];
+    for (const [key, { planet, hit, label, half }] of moonElements) {
+      const body = planet === focused ? bodies.get(planet) : undefined;
+      const moon = body?.moons.find((option) => option.key === key);
+      const spot = moon && toScreen(moon.position);
+      const behind =
+        body &&
+        spot &&
+        spot.depth > body.screen.depth &&
+        Math.hypot(spot.x - body.screen.x, spot.y - body.screen.y) < body.screen.size * 0.95;
+      const reachable = moon && spot && spot.depth > 0.3 && !behind && !diving && moon.grown > 0.5;
+      hit.style.visibility = reachable && focusedMoon !== key ? "visible" : "hidden";
+      if (!reachable) {
+        label.style.opacity = "0";
+        continue;
+      }
+      const size = moon.size * spot.scale;
+      hit.style.transform = `translate(${spot.x}px, ${spot.y}px) scale(${Math.max(size + 6, 16) / 50})`;
+      const x = spot.x;
+      const y = spot.y + size + 8;
+      const meets = taken.some(
+        (other) => Math.abs(other.y - y) < 34 && Math.abs(other.x - x) < other.half + half,
+      );
+      const shown = focusedMoon === null && (!meets || hoveredMoon === key);
+      if (shown) taken.push({ x, y, half });
+      label.style.opacity = shown ? "1" : "0";
+      label.style.transform = `translate(${Math.round(x - half)}px, ${Math.round(y)}px)`;
+    }
+  }
+
+  /** Beside the planet under the pointer, on the side with room. */
+  function moveCard() {
+    const body = hovered === null ? undefined : bodies.get(hovered);
+    if (!card || !body) return;
+    const { x, y, size } = body.screen;
+    const ringed = bodyMotion(body.seed, body.status === "idle").ringed;
+    const reach = Math.max(size, 17) * (ringed ? 2 : 1.75) + 14;
+    const onRight = x + reach + cardSize.width + 8 <= width;
+    const onLeft = x - reach - cardSize.width >= 8;
+    const left = onRight ? x + reach : x - reach - cardSize.width;
+    const fits = onRight || onLeft;
+    const goal = fits ? y - cardSize.height / 2 : y + reach;
+    const most = Math.max(height - insets.bottom - cardSize.height, 8);
+    const top = !fits && goal > most ? y - reach - cardSize.height : goal;
+    const inWidth = clamp(left, 8, Math.max(width - cardSize.width - 8, 8));
+    const inHeight = clamp(top, 8, most);
+    card.dataset.side = fits ? (onRight ? "right" : "left") : "none";
+    card.style.setProperty("--card-anchor", `${Math.round(y - inHeight)}px`);
+    card.style.transform = `translate(${Math.round(inWidth)}px, ${Math.round(inHeight)}px)`;
+  }
+
+  function draw(now: number) {
+    frame = 0;
+    if (lost || (document.hidden && !ticking) || width === 0 || height === 0) return;
+    // Motion that nobody steers does not need every frame of the display.
+    if (!calm.matches && drag === null && settling <= 0 && now - last < FRAME_MS) {
+      frame = requestAnimationFrame(draw);
+      return;
+    }
+    const seconds = clamp((now - last) / 1000, 0, 0.05);
+    last = now;
+    settling -= seconds;
+    if (!calm.matches) {
+      time += seconds;
+      orbitTime += seconds * flow * (focused === null ? 1 : 0.1);
+      moonTime += seconds * flow * moonFlow;
+    }
+    const pointing = hovered !== null && hovered !== focused && !drag?.moved ? 1 : 0;
+    const quick = calm.matches ? 1 : 1 - Math.exp(-seconds * 10);
+    flow += (1 - pointing - flow) * quick;
+    spotlight += (pointing - spotlight) * quick;
+    moonFlow += ((hoveredMoon === null && focusedMoon === null ? 1 : 0) - moonFlow) * quick;
+    sun.now += (sun.goal - sun.now) * (calm.matches ? 1 : Math.min(seconds * 1.5, 1));
+    comets = comets.filter((comet) => time - comet.startedAt < COMET_SECONDS);
+    bursts = bursts.filter((burst) => time - burst.startedAt < BURST_SECONDS);
+    waves = waves.filter((wave) => time - wave.startedAt < WAVE_SECONDS);
+    resize();
+    moveBodies(seconds);
+    moveCamera(seconds);
+
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    drawSky();
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    drawHalos();
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    drawSpheres();
+    gl.depthMask(false);
+    const set = use(resources.ring);
+    for (const body of bodies.values()) {
+      if (!bodyMotion(body.seed, body.status === "idle").ringed) continue;
+      if (body.clear < 0.5) continue;
+      set.vec("uO", body.position);
+      set.float("uS", body.at.size * 1.95);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.blendFunc(gl.ONE, gl.ONE);
+    drawOrbits();
+    drawPoints();
+    drawLinks();
+    drawGlows();
+    drawBursts();
+    drawComets();
+    gl.depthMask(true);
+    moveElements(now);
+    options.onFrame?.(
+      [...bodies.values()].map(({ key, status, screen }) => ({ key, status, ...screen })),
+    );
+    if (ticking) return;
+    if (!calm.matches || settling > 0) frame = requestAnimationFrame(draw);
+  }
+
+  /** Paints one frame at once, even while the window is hidden and has no frames of its own. */
+  function tick() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    ticking = true;
+    draw(performance.now());
+    ticking = false;
+  }
+
+  function paint(settleSeconds = 0) {
+    settling = Math.max(settling, settleSeconds);
+    if (frame === 0) frame = requestAnimationFrame(draw);
+  }
+
+  function arrange() {
+    const groups: readonly (readonly GalaxyStatus[])[] = [
+      ["needsYou"],
+      ["working"],
+      ["failed", "limited", "done"],
+    ];
+    const present = [...bodies.values()]
+      .filter((body) => !body.leaving)
+      .sort((a, b) => (a.key < b.key ? -1 : 1));
+    const members = groups.map((statuses) =>
+      present.filter((body) => statuses.includes(body.status)),
+    );
+    const idle = present.filter((body) => body.status === "idle");
+    layout = galaxyLayout({ counts: members.map((list) => list.length), idle: idle.length });
+    const queues = members.map((list) => [...list]);
+    layout.orbits.forEach((orbit, index) => {
+      const queue = orbit.belt ? idle : queues[orbit.group]!;
+      queue.splice(0, orbit.count).forEach((body, position) => {
+        const jitter = orbit.belt ? bodyMotion(body.seed, true).jitter : 0;
+        body.orbit = index;
+        body.slot = ((position + jitter * 0.3) / orbit.count) * Math.PI * 2;
+        body.radius = orbit.radius + jitter * 0.9;
+        body.size = orbit.belt
+          ? layout.size * 0.2 + 0.06
+          : layout.size * (body.status === "needsYou" ? 1.15 : 1);
+      });
+    });
+  }
+
+  function setScene(scene: GalaxyScene) {
+    // Nothing moves away from under the pointer.
+    if (hovered !== null && focused === null) lateScene = scene;
+    else applyScene(scene);
+  }
+
+  function applyScene(scene: GalaxyScene) {
+    lateScene = null;
+    links = scene.links;
+    const keys = new Set(scene.planets.map((planet) => planet.key));
+    for (const body of bodies.values()) if (!keys.has(body.key)) body.leaving = true;
+    const born: Body[] = [];
+    for (const { key, status } of scene.planets) {
+      const body = bodies.get(key);
+      if (!body) {
+        const made: Body = {
+          key,
+          status,
+          seed: hashKey(key),
+          leaving: false,
+          orbit: 0,
+          slot: 0,
+          radius: 0,
+          size: 0,
+          at: { angle: 0, radius: 0, size: 0 },
+          moons: [],
+          position: [0, 0, 0],
+          screen: { x: 0, y: 0, depth: 0, size: 0 },
+          clear: 1,
+          pointed: 0,
+          haze: { now: 0, goal: hazes.get(key) ?? 0 },
+          labelShown: false,
+          labelSide: "below",
+          labelReach: 0,
+        };
+        bodies.set(key, made);
+        born.push(made);
+        continue;
+      }
+      body.leaving = false;
+      if (body.status === status) continue;
+      const color =
+        status === "needsYou" || status === "limited"
+          ? AMBER
+          : status === "failed"
+            ? RED
+            : status === "done"
+              ? GREEN
+              : null;
+      if (color && !calm.matches) waves.push({ key, color, startedAt: time });
+      body.status = status;
+    }
+    arrange();
+    for (const body of born) {
+      const orbit = layout.orbits[body.orbit]!;
+      body.at.angle = orbit.phase + orbitTime * orbit.speed + body.slot;
+      body.at.radius = body.radius;
+      growMoons(body.key);
+    }
+    for (const key of moonLists.keys()) if (!keys.has(key)) moonLists.delete(key);
+    if (focused !== null && !keys.has(focused)) {
+      focused = null;
+      focusedMoon = null;
+    }
+    paint(2);
+  }
+
+  /** The subagents of a planet, which may come before the planet does. */
+  function setMoons(key: string, moons: readonly GalaxyMoon[]) {
+    moonLists.set(key, moons.slice(0, MAX_MOONS));
+    growMoons(key);
+    paint(0.6);
+  }
+
+  function growMoons(key: string) {
+    const body = bodies.get(key);
+    const list = moonLists.get(key);
+    if (!body || !list) return;
+    body.moons = list.map(({ key: moonKey, tone }, index) => {
+      const moon = body.moons.find((option) => option.key === moonKey);
+      if (!moon) {
+        return {
+          key: moonKey,
+          tone,
+          seed: hashKey(moonKey),
+          angle: index * 2.2 + 1,
+          grown: 0,
+          position: body.position,
+          size: 0,
+        };
+      }
+      moon.tone = tone;
+      return moon;
+    });
+  }
+
+  function attachMoon(planet: string, key: string, element: GalaxyElements) {
+    const own = new AbortController();
+    const { signal } = own;
+    const { hit } = element;
+    const held: MoonElements = { planet, ...element, half: 0 };
+    moonElements.set(key, held);
+    const unobserve = observeResize(element.label, () => {
+      held.half = element.label.offsetWidth / 2;
+      paint();
+    });
+    const point = (next: string | null) => {
+      hoveredMoon = next;
+      paint(0.6);
+    };
+    const leave = () => {
+      if (hoveredMoon === key) point(null);
+    };
+    hit.addEventListener("pointerenter", (e) => e.pointerType !== "touch" && point(key), {
+      signal,
+    });
+    hit.addEventListener("pointerleave", leave, { signal });
+    hit.addEventListener("focus", () => hit.matches(":focus-visible") && point(key), { signal });
+    hit.addEventListener("blur", leave, { signal });
+    paint();
+    return () => {
+      own.abort();
+      unobserve();
+      leave();
+      moonElements.delete(key);
+    };
+  }
+
+  function setHaze(key: string, haze: number) {
+    hazes.set(key, haze);
+    const body = bodies.get(key);
+    if (body) body.haze.goal = haze;
+    paint(1);
+  }
+
+  function setSun(light: number) {
+    sun.goal = light;
+    paint(1);
+  }
+
+  function attach(key: string, element: GalaxyElements) {
+    elements.set(key, element);
+    const measure = () => {
+      const { offsetWidth, offsetHeight } = element.label;
+      labelSizes.set(key, { width: offsetWidth, height: offsetHeight });
+      paint();
+    };
+    measure();
+    const unobserve = observeResize(element.label, measure);
+    const own = new AbortController();
+    const { signal } = own;
+    const { hit } = element;
+    const enter = () => hover(key);
+    const leave = () => {
+      if (pressed === key) pressed = null;
+      if (hovered === key) hover(null);
+    };
+    hit.addEventListener("pointerenter", (e) => e.pointerType !== "touch" && enter(), { signal });
+    hit.addEventListener("pointerleave", leave, { signal });
+    hit.addEventListener("focus", () => hit.matches(":focus-visible") && enter(), { signal });
+    hit.addEventListener("blur", leave, { signal });
+    hit.addEventListener(
+      "pointerdown",
+      () => {
+        pressed = key;
+        paint(0.6);
+      },
+      { signal },
+    );
+    return () => {
+      own.abort();
+      unobserve();
+      leave();
+      if (elements.get(key) !== element) return;
+      elements.delete(key);
+      labelSizes.delete(key);
+    };
+  }
+
+  function hover(key: string | null) {
+    if (hovered === key) return;
+    hovered = key;
+    labelsAt = 0;
+    if (key === null && lateScene) applyScene(lateScene);
+    for (const listener of hoverListeners) listener();
+    paint(0.6);
+  }
+
+  function focus(key: string | null, moonKey: string | null = null) {
+    const body = key === null ? undefined : bodies.get(key);
+    const news = body !== undefined && focused !== key;
+    const moon = body?.moons.find((option) => option.key === moonKey);
+    const left = !news && focusedMoon !== null && !moon;
+    focused = body ? key : null;
+    focusedMoon = moon ? moonKey : null;
+    diving = false;
+    hover(null);
+    labelsAt = 0;
+    if (body && moon) {
+      // With the planet behind it.
+      const [x, , z] = add(moon.position, body.position, -1);
+      wanted.yaw = camera.yaw + turn(Math.atan2(x, z) + 0.5 - camera.yaw);
+      paint(2);
+      return;
+    }
+    if (body && !left) {
+      // From a side that the sun lights, the short way round.
+      wanted.yaw = camera.yaw + turn(Math.PI / 2 - (body.at.angle + 1.1) - camera.yaw);
+    }
+    if (body && news && !calm.matches) {
+      const color = body.status === "idle" ? STAR : STATUS_COLOR[body.status];
+      waves.push({ key: body.key, color, startedAt: time });
+      bursts.push({ key: body.key, startedAt: time });
+      // The moons come out again, one after another.
+      body.moons.forEach((moon, index) => (moon.grown = -0.45 - index * 0.12));
+    }
+    paint(2);
+  }
+
+  /** Into the planet the user looks at; resolves when the screen is full of it. */
+  function dive() {
+    if (focused === null || calm.matches) return Promise.resolve();
+    diving = true;
+    paint(1);
+    return new Promise<void>((resolve) => setTimeout(resolve, DIVE_MS));
+  }
+
+  const onSun = (event: MouseEvent) => {
+    if (focused !== null) return false;
+    const area = stage.getBoundingClientRect();
+    const sun = toScreen([0, 0, 0]);
+    const x = event.clientX - area.left - sun.x;
+    const y = event.clientY - area.top - sun.y;
+    return Math.hypot(x, y) < Math.max(sun.scale * 0.9, 22);
+  };
+
+  /** The sun flares, and the camera goes back to where it began. */
+  function flare() {
+    wanted.zoom = 1;
+    wanted.pitch = 0.52;
+    if (!calm.matches) {
+      flaredAt = time;
+      waves.push({ key: null, color: AMBER, startedAt: time });
+    }
+    paint(2);
+  }
+
+  /** Keeps an element beside the planet under the pointer. */
+  function attachCard(element: HTMLElement) {
+    card = element;
+    const measure = () => {
+      cardSize = { width: element.offsetWidth, height: element.offsetHeight };
+      moveCard();
+    };
+    measure();
+    const unobserve = observeResize(element, measure);
+    return () => {
+      unobserve();
+      if (card === element) card = null;
+    };
+  }
+
+  function subscribeHover(listener: () => void) {
+    hoverListeners.add(listener);
+    return () => void hoverListeners.delete(listener);
+  }
+
+  function zoomBy(factor: number) {
+    if (focused !== null) return;
+    wanted.zoom = clamp(wanted.zoom * factor, 0.4, 1.4);
+    paint(1);
+  }
+
+  let drag: { id: number; x: number; y: number; moved: boolean } | null = null;
+  let dragged = false;
+  stage.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.button !== 0 || !(event.target instanceof Element)) return;
+      dragged = false;
+      if (event.target !== canvas && !event.target.closest("[data-galaxy-planet]")) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    },
+    listen,
+  );
+  stage.addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.target === canvas) canvas.style.cursor = onSun(event) ? "pointer" : "";
+      if (drag?.id !== event.pointerId) return;
+      const x = event.clientX - drag.x;
+      const y = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(x, y) < 4) return;
+      if (!drag.moved) stage.setPointerCapture(event.pointerId);
+      drag = { ...drag, x: event.clientX, y: event.clientY, moved: true };
+      wanted.yaw -= x * 0.006;
+      wanted.pitch = clamp(wanted.pitch + y * 0.004, 0.12, 1.3);
+      paint(0.5);
+    },
+    listen,
+  );
+  const drop = () => {
+    dragged = drag?.moved ?? false;
+    drag = null;
+    pressed = null;
+    paint(0.6);
+  };
+  stage.addEventListener("pointerup", drop, listen);
+  stage.addEventListener("pointercancel", drop, listen);
+  // The press that ends a drag is not a click.
+  stage.addEventListener(
+    "click",
+    (event) => {
+      if (!dragged) return;
+      dragged = false;
+      event.stopPropagation();
+      event.preventDefault();
+    },
+    { ...listen, capture: true },
+  );
+  stage.addEventListener(
+    "wheel",
+    (event) => {
+      if (!(event.target instanceof Element)) return;
+      if (event.target !== canvas && !event.target.closest("[data-galaxy-planet]")) return;
+      event.preventDefault();
+      zoomBy(Math.exp(clamp(event.deltaY, -60, 60) * (event.ctrlKey ? 0.01 : 0.0025)));
+    },
+    { ...listen, passive: false },
+  );
+  canvas.addEventListener("click", (event) => void (onSun(event) && flare()), listen);
+  canvas.addEventListener(
+    "webglcontextlost",
+    (event) => {
+      event.preventDefault();
+      lost = true;
+    },
+    listen,
+  );
+  canvas.addEventListener(
+    "webglcontextrestored",
+    () => {
+      lost = false;
+      resources = createResources(gl);
+      trophyShape = null;
+      setTrophies(trophies);
+      paint();
+    },
+    listen,
+  );
+  document.addEventListener("visibilitychange", () => paint(), listen);
+  calm.addEventListener("change", () => paint(), listen);
+  const measureStage = () => {
+    width = stage.clientWidth;
+    height = stage.clientHeight;
+    paint(0.3);
+  };
+  measureStage();
+  const unobserveStage = observeResize(stage, measureStage);
+
+  function destroy() {
+    abort.abort();
+    unobserveStage();
+    cancelAnimationFrame(frame);
+    lost = true;
+    // A strict render attaches the same canvas again at once, and needs its context.
+    setTimeout(() => {
+      if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
+    });
+  }
+
+  return {
+    setScene,
+    setMoons,
+    attachMoon,
+    setHaze,
+    setSun,
+    setTrophies,
+    attach,
+    attachCard,
+    focus,
+    dive,
+    tick,
+    subscribeHover,
+    hoveredKey: () => hovered,
+    destroy,
+  };
+}
+
+export type AgentGalaxy = NonNullable<ReturnType<typeof createAgentGalaxy>>;
+
+function moonOrbit(body: Body, index: number) {
+  return {
+    radius: body.at.size * (1.6 + (index % 3) * 0.32),
+    speed: 0.75 - (index % 5) * 0.1,
+    lean: 0.45 - (index % 5) * 0.22,
+  };
+}

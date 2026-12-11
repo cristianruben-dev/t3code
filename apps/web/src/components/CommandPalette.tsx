@@ -74,16 +74,17 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
-  MessageSquareDashedIcon,
   LinkIcon,
+  MessageSquareDashedIcon,
   MessageSquareIcon,
-  PaletteIcon,
-  RotateCcwIcon,
-  SettingsIcon,
   MonitorIcon,
+  OrbitIcon,
+  PaletteIcon,
   PinIcon,
   PinOffIcon,
   PlugIcon,
+  RotateCcwIcon,
+  SettingsIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -1974,6 +1975,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:galaxy",
+    searchTerms: ["galaxy", "planets", "map", "agents", "subagents", "overview"],
+    title: gt`Open galaxy`,
+    icon: <OrbitIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/galaxy" });
+    },
+  });
 
   actionItems.push({
     kind: "action",
