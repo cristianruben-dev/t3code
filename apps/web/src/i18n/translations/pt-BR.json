@@ -15804,15 +15804,12 @@
   "1813954669ddaa0c": "Define até que largura as mensagens e o editor de mensagens podem crescer em telas grandes.",
   "7f4b166614d1fe7c": "Redefinir a largura do chat para o padrão",
   "32c32aa9d218981f": "Largura do chat",
-  "178bafafeb9d19bb": "Confortável (padrão)",
   "c4b380f3ddfed211": "Permite que as pré-visualizações HTML de um chat fiquem mais largas que as mensagens, que continuam centralizadas.",
   "1c8dbd99150e8f2e": "Redefinir a largura da pré-visualização HTML para o padrão",
   "42f01328ce4aba60": "Largura da pré-visualização HTML",
-  "c940675f5257fa3a": "Igual ao chat (padrão)",
   "00364d9cedf7c909": "Mostra o esforço de raciocínio no editor de mensagens pelo nome, como Alto, ou como barras.",
   "8945d4f46f6f548f": "Redefinir a exibição do esforço para o padrão",
   "ed11c79aa6b8865d": "Exibição do esforço",
-  "09e3374ce6e149d0": "Palavra (padrão)",
   "b39959839820cb3f": "Formata matemática em LaTeX, como $x^2$ ou \\[x^2\\], nas mensagens e nas pré-visualizações de Markdown. O editor de mensagens mantém o código TeX editável.",
   "fbf55f7b88a7ed01": "Redefinir a renderização de matemática para o padrão",
   "742e09370bcf1022": "Renderizar matemática",
@@ -19201,14 +19198,6 @@
   "3fc130f1e8170073": "O modo \"Manter pressionado\" também sai ao pressionar duas vezes rapidamente.",
   "72c7fda6ae301e6d": "\"Padrão do sistema\" usa o idioma do navegador ou do sistema operacional.",
   "b9ebecdb8db71466": "\"Padrão do sistema\" usa o formato de horário do navegador ou do sistema operacional.",
-  "62f8a7774dc1ffb7": "Enfileirar",
-  "c711b55bc1500f08": "Direcionar",
-  "e79128045796685d": "Painel lateral",
-  "d81dc62319ba223e": "Visualização principal",
-  "54139af0114a2729": "Vermelho e verde (padrão)",
-  "8d4a851d370639e4": "Azul e laranja",
-  "b1d7c1ea891b7db5": "Expandido",
-  "6dcf585837a9d861": "Recolhido",
   "126a28a1ad4b2d57": "Conecte um ambiente para escolher o modelo de geração de texto dele.",
   "5fe5a45199fa9c07": "Nenhum provedor de geração de texto disponível.",
   "99ceba64591c9257": "Ver diagnóstico",
@@ -23184,5 +23173,29 @@
   "56a3cb02e961194c": "Nenhum subagente ainda",
   "1108860eb12b1a2c": "Abrir os painéis de subagentes, pull requests e alterações proativamente",
   "5343a6d5a58c9fee": "Abre primeiro os subagentes ativos e os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
-  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão"
+  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão",
+  "4b4347a583a51a97": "Needs you",
+  "6e156f6a4be2bee5": "Working",
+  "901e6da1e5becd04": "Ready to review",
+  "86cdf65723fae7cd": "Recent",
+  "1168d0b54232a485": "Failed",
+  "2a3cd065f9d625db": "Usage limit",
+  "07d225dd405d3055": "Plan ready",
+  "df4629596794f4e6": "Done",
+  "5664b0e2d4dc8bd4": "Home",
+  "7c5a3071fb7d9f14": "Nothing needs you",
+  "af697545d6b55ba1": "Threads that ask, run, or finish show up here.",
+  "9f83e77a83eaaf0c": "Abra a conversa para responder",
+  "b8a476b047eed214": "Alto",
+  "905e174234ed79ab": [
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " conversa precisa de você"],
+        "many": [["waiting"], " conversas precisam de você"],
+        "other": [["waiting"], " conversas precisam de você"]
+      }
+    ]
+  ]
 }

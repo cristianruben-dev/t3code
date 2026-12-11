@@ -15841,15 +15841,12 @@
   "1813954669ddaa0c": "Définissez la largeur maximale des messages et de la zone de saisie sur les grands écrans.",
   "7f4b166614d1fe7c": "Réinitialiser la largeur de la discussion à la valeur par défaut",
   "32c32aa9d218981f": "Largeur de la discussion",
-  "178bafafeb9d19bb": "Confortable (par défaut)",
   "c4b380f3ddfed211": "Permet aux aperçus HTML d’une discussion d’être plus larges que ses messages, qui restent centrés.",
   "1c8dbd99150e8f2e": "Réinitialiser la largeur des aperçus HTML à la valeur par défaut",
   "42f01328ce4aba60": "Largeur des aperçus HTML",
-  "c940675f5257fa3a": "Comme la discussion (par défaut)",
   "00364d9cedf7c909": "Afficher l’effort de raisonnement dans la zone de saisie par son nom, comme Élevé, ou sous forme de barres.",
   "8945d4f46f6f548f": "Réinitialiser l’affichage de l’effort à la valeur par défaut",
   "ed11c79aa6b8865d": "Affichage de l’effort",
-  "09e3374ce6e149d0": "Mot (par défaut)",
   "b39959839820cb3f": "Composer les formules LaTeX, comme $x^2$ ou \\[x^2\\], dans les messages et les aperçus Markdown. La zone de saisie garde la source TeX modifiable.",
   "fbf55f7b88a7ed01": "Réinitialiser le rendu des mathématiques à la valeur par défaut",
   "742e09370bcf1022": "Afficher les formules",
@@ -19271,14 +19268,6 @@
   "3fc130f1e8170073": "En mode Appui long, un double appui rapide quitte aussi l’app.",
   "72c7fda6ae301e6d": "L’option Système suit la langue de votre navigateur ou de votre OS.",
   "b9ebecdb8db71466": "L’option Système suit le format de l’heure de votre navigateur ou de votre OS.",
-  "62f8a7774dc1ffb7": "File d’attente",
-  "c711b55bc1500f08": "Réorienter",
-  "e79128045796685d": "Panneau latéral",
-  "d81dc62319ba223e": "Vue principale",
-  "54139af0114a2729": "Rouge et vert (par défaut)",
-  "8d4a851d370639e4": "Bleu et orange",
-  "b1d7c1ea891b7db5": "Développés",
-  "6dcf585837a9d861": "Réduits",
   "126a28a1ad4b2d57": "Connectez un environnement pour choisir son modèle de génération de texte.",
   "5fe5a45199fa9c07": "Aucun fournisseur de génération de texte disponible.",
   "99ceba64591c9257": "Voir les diagnostics",
@@ -23283,5 +23272,29 @@
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
   "1108860eb12b1a2c": "Ouvrir proactivement les panneaux des sous-agents, des pull requests et des modifications",
   "5343a6d5a58c9fee": "Ouvre d’abord les sous-agents actifs et les pull requests associées. Sinon, ouvre Modifications pour des changements touchant au moins 3 fichiers ou 50 lignes.",
-  "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin"
+  "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin",
+  "4b4347a583a51a97": "Needs you",
+  "6e156f6a4be2bee5": "Working",
+  "901e6da1e5becd04": "Ready to review",
+  "86cdf65723fae7cd": "Recent",
+  "1168d0b54232a485": "Failed",
+  "2a3cd065f9d625db": "Usage limit",
+  "07d225dd405d3055": "Plan ready",
+  "df4629596794f4e6": "Done",
+  "5664b0e2d4dc8bd4": "Home",
+  "7c5a3071fb7d9f14": "Nothing needs you",
+  "af697545d6b55ba1": "Threads that ask, run, or finish show up here.",
+  "9f83e77a83eaaf0c": "Ouvrez le fil pour répondre",
+  "b8a476b047eed214": "Élevé",
+  "905e174234ed79ab": [
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " fil vous attend"],
+        "many": [["waiting"], " fils vous attendent"],
+        "other": [["waiting"], " fils vous attendent"]
+      }
+    ]
+  ]
 }

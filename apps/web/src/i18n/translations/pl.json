@@ -17112,15 +17112,12 @@
   "1813954669ddaa0c": "Ustaw, jak szeroko mogą rozciągać się wiadomości i edytor na dużych ekranach.",
   "7f4b166614d1fe7c": "Przywróć domyślną szerokość czatu",
   "32c32aa9d218981f": "Szerokość czatu",
-  "178bafafeb9d19bb": "Komfortowe (domyślnie)",
   "c4b380f3ddfed211": "Pozwól, aby podglądy HTML w czacie były szersze niż wiadomości, które pozostają wyśrodkowane.",
   "1c8dbd99150e8f2e": "Przywróć domyślną szerokość podglądu HTML",
   "42f01328ce4aba60": "Szerokość podglądu HTML",
-  "c940675f5257fa3a": "Dopasuj do czatu (domyślnie)",
   "00364d9cedf7c909": "Pokazuj poziom rozumowania w edytorze jako jego nazwę, na przykład Wysoki, albo jako paski.",
   "8945d4f46f6f548f": "Przywróć domyślne wyświetlanie poziomu rozumowania",
   "ed11c79aa6b8865d": "Wyświetlanie poziomu rozumowania",
-  "09e3374ce6e149d0": "Słowo (domyślnie)",
   "b39959839820cb3f": "Składaj matematykę LaTeX, taką jak $x^2$ albo \\[x^2\\], w wiadomościach i podglądach Markdown. Edytor zachowuje edytowalne źródło TeX.",
   "fbf55f7b88a7ed01": "Przywróć domyślne renderowanie matematyki",
   "742e09370bcf1022": "Renderowanie matematyki",
@@ -20618,14 +20615,6 @@
   "3fc130f1e8170073": "Tryb przytrzymania także wyłącza przy dwóch szybkich naciśnięciach.",
   "72c7fda6ae301e6d": "Domyślne ustawienie systemowe podąża za językiem przeglądarki lub systemu.",
   "b9ebecdb8db71466": "Domyślne ustawienie systemowe podąża za preferencją zegara przeglądarki lub systemu.",
-  "62f8a7774dc1ffb7": "Kolejkuj",
-  "c711b55bc1500f08": "Steruj",
-  "e79128045796685d": "Panel boczny",
-  "d81dc62319ba223e": "Widok główny",
-  "54139af0114a2729": "Czerwony i zielony (domyślne)",
-  "8d4a851d370639e4": "Niebieski i pomarańczowy",
-  "b1d7c1ea891b7db5": "Rozwinięte",
-  "6dcf585837a9d861": "Zwinięte",
   "126a28a1ad4b2d57": "Połącz środowisko, aby wybrać jego model generowania tekstu.",
   "5fe5a45199fa9c07": "Brak dostępnych dostawców generowania tekstu.",
   "99ceba64591c9257": "Wyświetl diagnostykę",
@@ -24809,5 +24798,30 @@
   "56a3cb02e961194c": "Brak subagentów",
   "1108860eb12b1a2c": "Proaktywnie otwieraj panele subagentów, pull requestów i zmian",
   "5343a6d5a58c9fee": "Najpierw otwieraj aktywnych subagentów i powiązane pull requesty. Poza tym otwieraj Zmiany dla edycji w co najmniej 3 plikach lub 50 wierszach.",
-  "03f05e395eb0ecad": "proaktywnie automatycznie otwórz subagenci agenci diff pull request pr prawy panel agent zakończenie"
+  "03f05e395eb0ecad": "proaktywnie automatycznie otwórz subagenci agenci diff pull request pr prawy panel agent zakończenie",
+  "4b4347a583a51a97": "Needs you",
+  "6e156f6a4be2bee5": "Working",
+  "901e6da1e5becd04": "Ready to review",
+  "86cdf65723fae7cd": "Recent",
+  "1168d0b54232a485": "Failed",
+  "2a3cd065f9d625db": "Usage limit",
+  "07d225dd405d3055": "Plan ready",
+  "df4629596794f4e6": "Done",
+  "5664b0e2d4dc8bd4": "Home",
+  "7c5a3071fb7d9f14": "Nothing needs you",
+  "af697545d6b55ba1": "Threads that ask, run, or finish show up here.",
+  "9f83e77a83eaaf0c": "Otwórz wątek, aby odpowiedzieć",
+  "b8a476b047eed214": "Wysoki",
+  "905e174234ed79ab": [
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " wątek czeka na Ciebie"],
+        "few": [["waiting"], " wątki czekają na Ciebie"],
+        "many": [["waiting"], " wątków czeka na Ciebie"],
+        "other": [["waiting"], " wątku czeka na Ciebie"]
+      }
+    ]
+  ]
 }
