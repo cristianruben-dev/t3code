@@ -2858,3 +2858,17 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-rise {
+    animation: home-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--home-rise, 0) * 55ms);
+  }
+}
+
+@keyframes home-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
