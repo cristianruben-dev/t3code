@@ -22159,5 +22159,10 @@
   "af697545d6b55ba1": "Threads that ask, run, or finish show up here.",
   "9f83e77a83eaaf0c": "スレッドを開いて応答",
   "b8a476b047eed214": "高",
-  "905e174234ed79ab": [["waiting", "plural", { "other": [["waiting"], " 件のスレッドが対応待ち"] }]]
+  "905e174234ed79ab": [
+    ["waiting", "plural", { "other": [["waiting"], " 件のスレッドが対応待ち"] }]
+  ],
+  "47c77a112e5698f7": "または自分の回答を入力",
+  "3a16e63273d7d383": "プロジェクト",
+  "b92270a81449e13c": [["count"], " 件を確認"]
 }

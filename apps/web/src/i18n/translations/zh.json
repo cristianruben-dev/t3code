@@ -21612,5 +21612,8 @@
   "af697545d6b55ba1": "Threads that ask, run, or finish show up here.",
   "9f83e77a83eaaf0c": "打开会话以回复",
   "b8a476b047eed214": "高",
-  "905e174234ed79ab": [["waiting", "plural", { "other": [["waiting"], " 个会话需要你处理"] }]]
+  "905e174234ed79ab": [["waiting", "plural", { "other": [["waiting"], " 个会话需要你处理"] }]],
+  "47c77a112e5698f7": "或输入你自己的回答",
+  "3a16e63273d7d383": "项目",
+  "b92270a81449e13c": [["count"], " 个待查看"]
 }

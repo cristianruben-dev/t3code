@@ -1,13 +1,19 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ChevronRightIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { useAllEnvironmentShellsBootstrapped, useProject } from "~/state/entities";
+import {
+  useAllEnvironmentShellsBootstrapped,
+  useProject,
+  useServerConfigs,
+} from "~/state/entities";
 import { useEnvironment } from "~/state/environments";
+import { settleAndAdvance } from "~/settleAndAdvance";
+import { threadTriagePermitted } from "~/state/use-orchestration-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 
 import { AgentElapsed } from "../chat/AgentElapsed";
@@ -15,12 +21,14 @@ import { ProjectFavicon } from "../ProjectFavicon";
 import { RelativeTime } from "../RelativeTime";
 import { resolveWorkingStartedAt } from "../Sidebar.logic";
 import { SidebarSubagentTree } from "../SubagentTree";
+import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { HomeMachines } from "./HomeMachines";
 import { HomeRequest } from "./HomeNeedsCard";
+import { HomeProjects } from "./HomeProjects";
 import { homeReviewReason, type HomeThread } from "./homeSections.logic";
 import { listMotion } from "./listMotion";
 import { useHomeSections } from "./useHomeSections";
@@ -149,6 +157,25 @@ function ReviewReason({ thread }: { readonly thread: HomeThread }) {
   }
 }
 
+/** Files a looked-at thread away without opening it. */
+function SettleButton({ thread }: { readonly thread: HomeThread }) {
+  const gt = useGT();
+  const loaded = useServerConfigs().has(thread.environmentId);
+  if (!loaded || !threadTriagePermitted(thread.environmentId)) return null;
+  return (
+    <Button
+      size="icon-xs"
+      variant="ghost-muted"
+      className="relative z-10 -my-1"
+      aria-label={gt`Settle thread`}
+      title={gt`Settle thread`}
+      onClick={() => settleAndAdvance(threadRefOf(thread))}
+    >
+      <CheckIcon aria-hidden />
+    </Button>
+  );
+}
+
 function RowEnd(props: {
   readonly thread: HomeThread;
   readonly kind: "working" | "review" | "recent";
@@ -157,7 +184,14 @@ function RowEnd(props: {
     case "working":
       return <WorkingElapsed thread={props.thread} />;
     case "review":
-      return <ReviewReason thread={props.thread} />;
+      return (
+        <span className="flex items-center gap-2">
+          <span className="opacity-0 transition-opacity group-hover/home-row:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+            <SettleButton thread={props.thread} />
+          </span>
+          <ReviewReason thread={props.thread} />
+        </span>
+      );
     case "recent":
       return <RelativeTime timestamp={props.thread.updatedAt} />;
   }
@@ -166,7 +200,8 @@ function RowEnd(props: {
 /** What waits on the user, what runs, and what finished, over every project and machine. */
 export function HomePage() {
   const gt = useGT();
-  const { needsYou, working, review, recent } = useHomeSections();
+  const sections = useHomeSections();
+  const { needsYou, working, review, recent } = sections;
   const loaded = useAllEnvironmentShellsBootstrapped();
   const calm = loaded && needsYou.length + working.length + review.length === 0;
   return (
@@ -251,7 +286,8 @@ export function HomePage() {
                 </Section>
               ) : null}
             </div>
-            <div className="w-full @3xl/home:w-68 @3xl/home:shrink-0 @3xl/home:pt-7.5">
+            <div className="flex w-full flex-col gap-4 @3xl/home:w-68 @3xl/home:shrink-0 @3xl/home:pt-7.5">
+              <HomeProjects {...sections} />
               <HomeMachines />
             </div>
           </WorkspacePageContainer>

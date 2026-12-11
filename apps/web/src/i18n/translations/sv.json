@@ -23026,5 +23026,8 @@
       "plural",
       { "one": [["waiting"], " tråd behöver dig"], "other": [["waiting"], " trådar behöver dig"] }
     ]
-  ]
+  ],
+  "47c77a112e5698f7": "Eller skriv ett eget svar",
+  "3a16e63273d7d383": "Projekt",
+  "b92270a81449e13c": [["count"], " att granska"]
 }

@@ -22891,5 +22891,8 @@
       "plural",
       { "one": [["waiting"], " thread needs you"], "other": [["waiting"], " threads need you"] }
     ]
-  ]
+  ],
+  "47c77a112e5698f7": "Or type your own answer",
+  "3a16e63273d7d383": "Projects",
+  "b92270a81449e13c": [["count"], " to review"]
 }

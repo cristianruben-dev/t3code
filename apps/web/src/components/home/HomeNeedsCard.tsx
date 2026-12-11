@@ -3,7 +3,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { buildPendingUserInputAnswers } from "@t3tools/client-runtime/state/pending-user-input";
+import {
+  buildPendingUserInputAnswers,
+  isPendingUserInputOptionSelected,
+  setPendingUserInputCustomAnswer,
+  togglePendingUserInputOptionSelection,
+  type PendingUserInputDraftAnswer,
+} from "@t3tools/client-runtime/state/pending-user-input";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
@@ -21,15 +27,15 @@ import { useAtomCommand } from "~/state/use-atom-command";
 
 import { ThreadApproval } from "../chat/ChildThreadApprovals";
 import { Button } from "../ui/button";
+import { Textarea } from "../ui/textarea";
 import type { HomeThread } from "./homeSections.logic";
 
-/** Whether the card can answer this question itself: one pick from options, live, no special mode. */
-const isQuickQuestion = (input: ThreadPendingUserInput) =>
-  input.questions.length === 1 &&
-  input.questions[0]!.options.length > 0 &&
-  !input.questions[0]!.multiSelect &&
+/** Whether the card can answer this itself: live, no special mode, no text to edit. */
+const isAnswerable = (input: ThreadPendingUserInput) =>
   input.responseCapability === "live" &&
-  input.responseMode === undefined;
+  input.responseMode === undefined &&
+  input.questions.length > 0 &&
+  input.questions.every((question) => question.initialAnswer === undefined);
 
 const OPEN_THREAD = (
   <p className="text-xs text-muted-foreground">
@@ -37,8 +43,8 @@ const OPEN_THREAD = (
   </p>
 );
 
-/** One question with options is answered here; anything longer is answered in the chat. */
-function HomeQuestion(props: {
+/** One pick from options sends at once; anything else is filled in and then sent. */
+function HomeQuestions(props: {
   readonly threadRef: ScopedThreadRef;
   readonly input: ThreadPendingUserInput;
 }) {
@@ -46,22 +52,23 @@ function HomeQuestion(props: {
   const gt = useGT();
   const canRespond = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
+  const [drafts, setDrafts] = useState<Record<string, PendingUserInputDraftAnswer>>({});
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const question = input.questions[0];
-  if (!question) return null;
-  const quick = isQuickQuestion(input);
+  const answerable = isAnswerable(input);
+  const disabled = !canRespond || responding;
+  const sendsOnPick = input.questions.length === 1 && !input.questions[0]!.multiSelect;
+  const answers = buildPendingUserInputAnswers(input.questions, drafts);
+  const typed = Object.values(drafts).some((draft) => draft.customAnswer?.trim());
 
-  const answer = async (value: string) => {
-    const answers = buildPendingUserInputAnswers(input.questions, {
-      [question.id]: { selectedOptionValues: [value] },
-    });
-    if (answers === null) return;
+  const send = async (next: Record<string, PendingUserInputDraftAnswer>) => {
+    const nextAnswers = buildPendingUserInputAnswers(input.questions, next);
+    if (nextAnswers === null || disabled) return;
     setResponding(true);
     setError(null);
     const result = await respond({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, requestId: input.requestId, answers },
+      input: { threadId: threadRef.threadId, requestId: input.requestId, answers: nextAnswers },
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const failure = squashAtomCommandFailure(result);
@@ -71,30 +78,100 @@ function HomeQuestion(props: {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="line-clamp-4 text-base whitespace-pre-line">{question.question}</p>
-      {quick ? (
-        <div className="flex flex-wrap gap-2">
-          {question.options.map((option) => (
-            <Button
-              key={option.value ?? option.label}
-              size="sm"
-              variant="secondary"
-              title={option.description}
-              disabled={!canRespond || responding}
-              onClick={() => void answer(option.value ?? option.label)}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </div>
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send(drafts);
+      }}
+    >
+      {input.questions.map((question) => {
+        const draft = drafts[question.id];
+        return (
+          <div key={question.id} className="flex flex-col gap-3">
+            <p className="line-clamp-4 text-base whitespace-pre-line">{question.question}</p>
+            {answerable && question.options.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {question.options.map((option) => {
+                  const value = option.value ?? option.label;
+                  const selected = isPendingUserInputOptionSelected(question, draft, value);
+                  return (
+                    <Button
+                      key={value}
+                      size="sm"
+                      variant={selected ? "default" : "secondary"}
+                      title={option.description}
+                      aria-pressed={sendsOnPick ? undefined : selected}
+                      disabled={disabled}
+                      onClick={() => {
+                        const next = {
+                          ...drafts,
+                          [question.id]: togglePendingUserInputOptionSelection(
+                            question,
+                            draft,
+                            value,
+                          ),
+                        };
+                        setDrafts(next);
+                        if (sendsOnPick) void send(next);
+                      }}
+                    >
+                      {option.label}
+                    </Button>
+                  );
+                })}
+              </div>
+            ) : null}
+            {answerable && question.allowCustomAnswer !== false ? (
+              <Textarea
+                size="sm"
+                rows={1}
+                className="[&_textarea]:resize-none"
+                aria-label={question.question}
+                placeholder={
+                  question.options.length > 0 ? gt`Or type your own answer` : gt`Type your answer`
+                }
+                value={draft?.customAnswer ?? ""}
+                disabled={disabled}
+                onChange={(event) => {
+                  const text = event.currentTarget.value;
+                  setDrafts((current) => ({
+                    ...current,
+                    [question.id]: setPendingUserInputCustomAnswer(
+                      question,
+                      current[question.id],
+                      text,
+                    ),
+                  }));
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+                    return;
+                  }
+                  event.preventDefault();
+                  void send(drafts);
+                }}
+              />
+            ) : null}
+          </div>
+        );
+      })}
+      {answerable && (!sendsOnPick || typed) ? (
+        <Button
+          type="submit"
+          size="sm"
+          className="self-start"
+          disabled={disabled || answers === null}
+        >
+          {input.questions.length === 1 ? gt`Submit answer` : gt`Submit answers`}
+        </Button>
       ) : null}
       {error === null ? null : (
         <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       )}
-    </div>
+    </form>
   );
 }
 
@@ -121,13 +198,13 @@ export function HomeRequest({ thread }: { thread: HomeThread }) {
     phase !== "reconnecting";
   const answerable =
     approvals.some((entry) => entry.approval.responseCapability === "live") ||
-    (input !== undefined && isQuickQuestion(input));
+    (input !== undefined && isAnswerable(input));
   const waitsOnChildApproval =
     thread.pendingSubagentRequest === "approval" && childApprovals.length === 0 && !unreachable;
   const stuck =
     resolveThreadListRowStatus(thread) === "request" ||
     thread.pendingSubagentRequest === "user_input" ||
-    (input !== undefined && !isQuickQuestion(input)) ||
+    (input !== undefined && !isAnswerable(input)) ||
     (!answerable && !waitsOnChildApproval && (pending !== null || unreachable));
   if (approvals.length === 0 && !input && !stuck) return null;
   return (
@@ -139,7 +216,7 @@ export function HomeRequest({ thread }: { thread: HomeThread }) {
           plain={entry.thread === threadRef}
         />
       ))}
-      {input ? <HomeQuestion key={input.requestId} threadRef={threadRef} input={input} /> : null}
+      {input ? <HomeQuestions key={input.requestId} threadRef={threadRef} input={input} /> : null}
       {stuck ? OPEN_THREAD : null}
     </div>
   );
