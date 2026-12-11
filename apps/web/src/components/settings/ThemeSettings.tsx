@@ -12,6 +12,7 @@ import {
 import { useState, type ReactElement } from "react";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
+import { OPTION_CARD_GRID } from "./SettingOptionCards";
 import { cn } from "../../lib/utils";
 import {
   getThemeDefinition,
@@ -701,7 +702,7 @@ export function ThemeLibrary({
 
   const renderWireframe = (mode: ThemeMode) => (
     <ThemeWireframe
-      className="h-[8.75rem]"
+      className="h-24"
       panes={
         mode === "system"
           ? [
@@ -714,7 +715,12 @@ export function ThemeLibrary({
   );
 
   const renderModeTiles = () => (
-    <div aria-label={gt`Appearance mode`} className="grid w-full grid-cols-3 gap-3" role="group">
+    <div
+      aria-label={gt`Appearance mode`}
+      className="grid w-full gap-3"
+      role="group"
+      style={OPTION_CARD_GRID}
+    >
       {(["system", "light", "dark"] as const).map((mode) => {
         const isActive = appearanceMode === mode;
         return (

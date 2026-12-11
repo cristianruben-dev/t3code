@@ -1,3 +1,14 @@
+import { SettingOptionCards } from "./SettingOptionCards";
+import {
+  DiffColorsSketch,
+  DiffFileStateSketch,
+  DiffLayoutSketch,
+  FollowUpSketch,
+  SendShortcutSketch,
+  SideThreadSketch,
+  TimeFormatSketch,
+  ToolCallsSketch,
+} from "./settingSketches";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
@@ -5,7 +16,6 @@ import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -165,6 +175,15 @@ const TIMESTAMP_FORMAT_LABELS = {
   locale: msg("System default"),
   "12-hour": msg("12-hour"),
   "24-hour": msg("24-hour"),
+};
+
+const SAMPLE_TIMES = {
+  locale: new Date(2026, 0, 1, 15, 4).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  }),
+  "12-hour": "3:04 PM",
+  "24-hour": "15:04",
 };
 
 const DIFF_LAYOUT_LABELS: Record<DiffLayout, string | Msg> = {
@@ -1219,32 +1238,18 @@ export function GeneralSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <Select
-              value={settings.timestampFormat}
-              onValueChange={(value) => {
-                if (value === "locale" || value === "12-hour" || value === "24-hour") {
-                  updateSettings({ timestampFormat: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
-                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="locale">
-                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
-                </SelectItem>
-                <SelectItem hideIndicator value="12-hour">
-                  {m(TIMESTAMP_FORMAT_LABELS["12-hour"])}
-                </SelectItem>
-                <SelectItem hideIndicator value="24-hour">
-                  {m(TIMESTAMP_FORMAT_LABELS["24-hour"])}
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`Timestamp format`}
+            value={settings.timestampFormat}
+            onChange={(timestampFormat) => updateSettings({ timestampFormat })}
+            options={(["locale", "12-hour", "24-hour"] as const).map((value) => ({
+              value,
+              label: m(TIMESTAMP_FORMAT_LABELS[value]),
+              sketch: <TimeFormatSketch time={SAMPLE_TIMES[value]} />,
+            }))}
+          />
+        </SettingsRow>
       </SettingsSection>
     </SettingsPageContainer>
   );
@@ -1307,39 +1312,17 @@ export function ChatSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <Select
-              value={settings.sendShortcut}
-              onValueChange={(value) => {
-                const option = sendShortcutOptions.find((option) => option.value === value);
-                if (option) updateSettings({ sendShortcut: option.value });
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0 max-w-full"
-                aria-label={gt`Send shortcut`}
-              >
-                <SelectValue>
-                  {
-                    sendShortcutOptions.find((option) => option.value === settings.sendShortcut)
-                      ?.label
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {sendShortcutOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    <span className="flex items-center justify-between gap-4">
-                      {option.label}
-                      {settings.sendShortcut === option.value && <CheckIcon aria-hidden="true" />}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`Send shortcut`}
+            value={settings.sendShortcut}
+            onChange={(sendShortcut) => updateSettings({ sendShortcut })}
+            options={sendShortcutOptions.map((option) => ({
+              ...option,
+              sketch: <SendShortcutSketch shortcut={option.value} modifier={modifierLabel} />,
+            }))}
+          />
+        </SettingsRow>
         <AdvancedSettings targetIds={[setting("skills-in-slash-menu").id]}>
           <SettingsRow
             {...setting("skills-in-slash-menu")}
@@ -1391,35 +1374,17 @@ export function ChatSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <Select
-              value={settings.followUpBehavior}
-              onValueChange={(value) => {
-                if (value === "queue" || value === "steer") {
-                  updateSettings({ followUpBehavior: value });
-                }
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0"
-                aria-label={gt`Follow-up behavior`}
-              >
-                <SelectValue>
-                  {settings.followUpBehavior === "queue" ? gt`Queue` : gt`Steer`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="queue">
-                  <T>Queue</T>
-                </SelectItem>
-                <SelectItem value="steer">
-                  <T>Steer</T>
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`Follow-up behavior`}
+            value={settings.followUpBehavior}
+            onChange={(followUpBehavior) => updateSettings({ followUpBehavior })}
+            options={[
+              { value: "queue", label: gt`Queue`, sketch: <FollowUpSketch behavior="queue" /> },
+              { value: "steer", label: gt`Steer`, sketch: <FollowUpSketch behavior="steer" /> },
+            ]}
+          />
+        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection id="side-threads" title={gt`Subagents and side chats`}>
@@ -1442,35 +1407,21 @@ export function ChatSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <Select
-              value={settings.sideThreadOpenTarget}
-              onValueChange={(value) => {
-                if (value === "panel" || value === "main") {
-                  updateSettings({ sideThreadOpenTarget: value });
-                }
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0"
-                aria-label={gt`Open subagents and side chats in`}
-              >
-                <SelectValue>
-                  {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="panel">
-                  <T>Side panel</T>
-                </SelectItem>
-                <SelectItem value="main">
-                  <T>Main view</T>
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`Open subagents and side chats in`}
+            value={settings.sideThreadOpenTarget}
+            onChange={(sideThreadOpenTarget) => updateSettings({ sideThreadOpenTarget })}
+            options={[
+              {
+                value: "panel",
+                label: gt`Side panel`,
+                sketch: <SideThreadSketch target="panel" />,
+              },
+              { value: "main", label: gt`Main view`, sketch: <SideThreadSketch target="main" /> },
+            ]}
+          />
+        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection id="activity" title={gt`Activity`}>
@@ -1492,8 +1443,6 @@ const TOOL_CALL_VISIBILITY_LABELS: Record<ToolCallVisibility, string | Msg> = {
   zen: msg({ context: "tool call visibility" })`Zen`,
 };
 
-const isToolCallVisibility = Schema.is(ToolCallVisibility);
-
 function ToolCallVisibilityRow() {
   const messages = useMessages();
   const setting = useSearchableSetting();
@@ -1514,28 +1463,18 @@ function ToolCallVisibilityRow() {
           />
         ) : null
       }
-      control={
-        <Select
-          value={settings.toolCallVisibility}
-          onValueChange={(value) => {
-            if (isToolCallVisibility(value)) updateSettings({ toolCallVisibility: value });
-          }}
-        >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Tool calls in chat`}>
-            <SelectValue>
-              {messages(TOOL_CALL_VISIBILITY_LABELS[settings.toolCallVisibility])}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {ToolCallVisibility.literals.map((value) => (
-              <SelectItem key={value} value={value}>
-                {messages(TOOL_CALL_VISIBILITY_LABELS[value])}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      }
-    />
+    >
+      <SettingOptionCards
+        label={gt`Tool calls in chat`}
+        value={settings.toolCallVisibility}
+        onChange={(toolCallVisibility) => updateSettings({ toolCallVisibility })}
+        options={ToolCallVisibility.literals.map((value) => ({
+          value,
+          label: messages(TOOL_CALL_VISIBILITY_LABELS[value]),
+          sketch: <ToolCallsSketch visibility={value} />,
+        }))}
+      />
+    </SettingsRow>
   );
 }
 
@@ -1652,43 +1591,25 @@ function DiffColorsSettingsRow() {
           />
         ) : null
       }
-      control={
-        <div className="w-full sm:w-40">
-          <Select
-            value={settings.diffColorScheme}
-            onValueChange={(value) => {
-              if (value === "red-green" || value === "blue-orange")
-                updateSettings({ diffColorScheme: value });
-            }}
-          >
-            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Diff colors`}>
-              <span
-                aria-hidden="true"
-                className={
-                  settings.diffColorScheme === "blue-orange"
-                    ? "flex shrink-0 flex-row-reverse gap-1"
-                    : "flex shrink-0 gap-1"
-                }
-              >
-                <span className="size-2 rounded-full bg-diff-deletion" />
-                <span className="size-2 rounded-full bg-diff-addition" />
-              </span>
-              <SelectValue>
-                {settings.diffColorScheme === "blue-orange" ? gt`Blue & orange` : gt`Red & green`}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              <SelectItem value="red-green">
-                <T>Red & green (default)</T>
-              </SelectItem>
-              <SelectItem value="blue-orange">
-                <T>Blue & orange</T>
-              </SelectItem>
-            </SelectPopup>
-          </Select>
-        </div>
-      }
-    />
+    >
+      <SettingOptionCards
+        label={gt`Diff colors`}
+        value={settings.diffColorScheme}
+        onChange={(diffColorScheme) => updateSettings({ diffColorScheme })}
+        options={[
+          {
+            value: "red-green",
+            label: gt`Red & green`,
+            sketch: <DiffColorsSketch scheme="red-green" />,
+          },
+          {
+            value: "blue-orange",
+            label: gt`Blue & orange`,
+            sketch: <DiffColorsSketch scheme="blue-orange" />,
+          },
+        ]}
+      />
+    </SettingsRow>
   );
 }
 
@@ -1713,29 +1634,18 @@ export function DiffsSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <Select
-              value={settings.diffLayout}
-              onValueChange={(value) => {
-                if (value === "stacked" || value === "split") {
-                  updateSettings({ diffLayout: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Diff layout`}>
-                <SelectValue>{messages(DIFF_LAYOUT_LABELS[settings.diffLayout])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="stacked">
-                  {messages(DIFF_LAYOUT_LABELS.stacked)}
-                </SelectItem>
-                <SelectItem hideIndicator value="split">
-                  {messages(DIFF_LAYOUT_LABELS.split)}
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`Diff layout`}
+            value={settings.diffLayout}
+            onChange={(diffLayout) => updateSettings({ diffLayout })}
+            options={(["stacked", "split"] as const).map((value) => ({
+              value,
+              label: messages(DIFF_LAYOUT_LABELS[value]),
+              sketch: <DiffLayoutSketch layout={value} />,
+            }))}
+          />
+        </SettingsRow>
         <SettingsRow
           {...setting("hide-whitespace-changes")}
           description={gt`Set whether the diff panel ignores whitespace-only edits by default.`}
@@ -1776,35 +1686,25 @@ export function DiffsSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <Select
-              value={settings.diffFilesCollapsed ? "collapsed" : "expanded"}
-              onValueChange={(value) => {
-                if (value === "expanded" || value === "collapsed") {
-                  updateSettings({ diffFilesCollapsed: value === "collapsed" });
-                }
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-40"
-                aria-label={gt`Default diff file state`}
-              >
-                <SelectValue>
-                  {settings.diffFilesCollapsed ? gt`Collapsed` : gt`Expanded`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="expanded">
-                  <T>Expanded</T>
-                </SelectItem>
-                <SelectItem hideIndicator value="collapsed">
-                  <T>Collapsed</T>
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`Default diff file state`}
+            value={settings.diffFilesCollapsed ? "collapsed" : "expanded"}
+            onChange={(state) => updateSettings({ diffFilesCollapsed: state === "collapsed" })}
+            options={[
+              {
+                value: "expanded",
+                label: gt`Expanded`,
+                sketch: <DiffFileStateSketch collapsed={false} />,
+              },
+              {
+                value: "collapsed",
+                label: gt`Collapsed`,
+                sketch: <DiffFileStateSketch collapsed />,
+              },
+            ]}
+          />
+        </SettingsRow>
         <DiffColorsSettingsRow />
       </SettingsSection>
 

@@ -38,6 +38,8 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
+import { SettingOptionCards } from "./SettingOptionCards";
+import { ChatWidthSketch, EffortDisplaySketch, HtmlPreviewWidthSketch } from "./settingSketches";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
@@ -281,27 +283,18 @@ export function AppearanceSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.chatWidth}
-                onValueChange={(value) => {
-                  if (value === "comfortable" || value === "wide" || value === "full")
-                    updateSettings({ chatWidth: value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Chat width`}>
-                  <SelectValue>{m(CHAT_WIDTH_LABELS[settings.chatWidth])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="comfortable">{gt`Comfortable (default)`}</SelectItem>
-                  <SelectItem value="wide">{m(CHAT_WIDTH_LABELS.wide)}</SelectItem>
-                  <SelectItem value="full">{m(CHAT_WIDTH_LABELS.full)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`Chat width`}
+            value={settings.chatWidth}
+            onChange={(chatWidth) => updateSettings({ chatWidth })}
+            options={(["comfortable", "wide", "full"] as const).map((value) => ({
+              value,
+              label: m(CHAT_WIDTH_LABELS[value]),
+              sketch: <ChatWidthSketch width={value} />,
+            }))}
+          />
+        </SettingsRow>
         <SettingsRow
           {...searchableSetting("html-preview-width")}
           description={gt`Let HTML previews in a chat grow wider than its messages, which stay centered.`}
@@ -315,33 +308,18 @@ export function AppearanceSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.htmlPreviewWidth}
-                onValueChange={(value) => {
-                  if (value === "chat" || value === "wide" || value === "full")
-                    updateSettings({ htmlPreviewWidth: value });
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full min-w-0"
-                  aria-label={gt`HTML preview width`}
-                >
-                  <SelectValue>
-                    {m(HTML_PREVIEW_WIDTH_LABELS[settings.htmlPreviewWidth])}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="chat">{gt`Match chat (default)`}</SelectItem>
-                  <SelectItem value="wide">{m(HTML_PREVIEW_WIDTH_LABELS.wide)}</SelectItem>
-                  <SelectItem value="full">{m(HTML_PREVIEW_WIDTH_LABELS.full)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`HTML preview width`}
+            value={settings.htmlPreviewWidth}
+            onChange={(htmlPreviewWidth) => updateSettings({ htmlPreviewWidth })}
+            options={(["chat", "wide", "full"] as const).map((value) => ({
+              value,
+              label: m(HTML_PREVIEW_WIDTH_LABELS[value]),
+              sketch: <HtmlPreviewWidthSketch width={value} />,
+            }))}
+          />
+        </SettingsRow>
         <ThreadDetailsItemsRow />
         <SidebarRowLayoutRow />
         <SettingsRow
@@ -357,26 +335,18 @@ export function AppearanceSettingsPanel() {
               />
             ) : null
           }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.effortDisplay}
-                onValueChange={(value) => {
-                  if (value === "bars" || value === "label")
-                    updateSettings({ effortDisplay: value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Effort display`}>
-                  <SelectValue>{m(EFFORT_DISPLAY_LABELS[settings.effortDisplay])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="label">{gt`Word (default)`}</SelectItem>
-                  <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
+        >
+          <SettingOptionCards
+            label={gt`Effort display`}
+            value={settings.effortDisplay}
+            onChange={(effortDisplay) => updateSettings({ effortDisplay })}
+            options={(["label", "bars"] as const).map((value) => ({
+              value,
+              label: m(EFFORT_DISPLAY_LABELS[value]),
+              sketch: <EffortDisplaySketch display={value} word={gt`High`} />,
+            }))}
+          />
+        </SettingsRow>
         <SettingsRow
           {...searchableSetting("math-rendering")}
           description={gt`Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.`}
