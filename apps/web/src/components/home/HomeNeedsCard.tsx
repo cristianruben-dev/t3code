@@ -10,7 +10,10 @@ import {
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
-import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
+import {
+  seedUserInputDraftAnswers,
+  type ThreadPendingUserInput,
+} from "@t3tools/client-runtime/state/thread-requests";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
@@ -30,12 +33,16 @@ import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import type { HomeThread } from "./homeSections.logic";
 
-/** Whether the card can answer this itself: live, no special mode, no text to edit. */
+/**
+ * Whether the card can answer this itself. Like the chat, a message-mode request is answered
+ * through the same response as a live one; only a request that cannot be resumed is not.
+ */
 const isAnswerable = (input: ThreadPendingUserInput) =>
-  input.responseCapability === "live" &&
-  input.responseMode === undefined &&
+  input.responseCapability !== "not_resumable" &&
   input.questions.length > 0 &&
-  input.questions.every((question) => question.initialAnswer === undefined);
+  input.questions.every(
+    (question) => question.initialAnswer === undefined || question.allowCustomAnswer !== false,
+  );
 
 const OPEN_THREAD = (
   <p className="text-xs text-muted-foreground">
@@ -52,7 +59,9 @@ function HomeQuestions(props: {
   const gt = useGT();
   const canRespond = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
-  const [drafts, setDrafts] = useState<Record<string, PendingUserInputDraftAnswer>>({});
+  const [drafts, setDrafts] = useState<Record<string, PendingUserInputDraftAnswer>>(() =>
+    seedUserInputDraftAnswers(input.questions, {}),
+  );
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const answerable = isAnswerable(input);
