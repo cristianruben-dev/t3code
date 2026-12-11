@@ -24,7 +24,7 @@ import type {
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
 
 import { useDeadlinePassed, useNowAfter } from "~/hooks/useDeadline";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
@@ -51,7 +51,7 @@ import {
   visibleSubagents,
 } from "./SubagentTree.logic";
 
-interface SubagentTreeEntry {
+export interface SubagentTreeEntry {
   readonly key: string;
   readonly depth: number;
   readonly title: string;
@@ -62,6 +62,8 @@ interface SubagentTreeEntry {
   readonly childThreadId: ThreadId | null;
   readonly request: ReturnType<typeof subagentRequest>;
   readonly detail: string | null;
+  /** What it was asked to do. */
+  readonly prompt: string | null;
   readonly providerInstanceId: ProviderInstanceId | undefined;
   readonly driver: ProviderDriverKind | undefined;
   readonly remote: OrchestrationV2RemoteTaskChild | undefined;
@@ -108,6 +110,7 @@ function treeEntries(
       childThreadId: row.childThreadId,
       request: childShell === null ? null : subagentRequest(childShell),
       detail: subagent === null ? null : subagentCardPreview(subagent),
+      prompt: subagent?.prompt.trim() || null,
     },
     ...members.map((member) => ({
       ...agent,
@@ -122,12 +125,13 @@ function treeEntries(
       childThreadId: member.childThreadId as ThreadId | null,
       request: null,
       detail: subagentCardPreview(member),
+      prompt: null,
     })),
   ];
 }
 
 /** Reads the thread's detail: a provider's own subagents are not in its shell. */
-function useVisibleSubagents(threadRef: ScopedThreadRef): ReadonlyArray<SubagentTreeEntry> {
+export function useVisibleSubagents(threadRef: ScopedThreadRef): ReadonlyArray<SubagentTreeEntry> {
   const gt = useGT();
   const messages = useMessages();
   const { environmentId, threadId } = threadRef;
@@ -202,7 +206,6 @@ function SubagentTreeRow(props: {
             : "text-muted-foreground";
   const body: ReactNode = (
     <>
-      <Connectors rows={props.rows} index={props.index} />
       <span className="flex min-w-0 flex-1 flex-col justify-center py-1">
         <span className="flex min-w-0 items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate", tone)}>{title}</span>
@@ -214,23 +217,27 @@ function SubagentTreeRow(props: {
     </>
   );
   const className = cn(
-    "flex w-full min-w-0 items-center gap-1 text-start text-xs",
+    "flex min-w-0 flex-1 items-center gap-1 ps-1.5 text-start text-xs",
     props.className,
   );
   return (
-    <li className="list-none">
+    <li className="flex list-none">
+      <Connectors rows={props.rows} index={props.index} />
       {props.triggerProps ? (
-        <button
-          type="button"
-          aria-current={props.current ? "page" : undefined}
-          {...props.triggerProps}
-          className={cn(
-            className,
-            "cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-          )}
-        >
-          {body}
-        </button>
+        // Not a direct child of the item: the sidebar styles those buttons as thread rows.
+        <span className="flex min-w-0 flex-1">
+          <button
+            type="button"
+            aria-current={props.current ? "page" : undefined}
+            {...props.triggerProps}
+            className={cn(
+              className,
+              "relative cursor-pointer overflow-hidden rounded-md outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            )}
+          >
+            {body}
+          </button>
+        </span>
       ) : (
         <div className={className}>{body}</div>
       )}
@@ -244,16 +251,11 @@ interface SidebarSubagentTreeProps {
   readonly inFolder?: boolean;
 }
 
-/**
- * The subagents a thread is running, under its sidebar row. Only a thread that runs some, or just
- * did, has its detail read.
- */
-export function SidebarSubagentTree(
-  props: SidebarSubagentTreeProps & { readonly runningCount: number },
-) {
+/** Whether a thread runs subagents, or just did: only then is its detail worth reading. */
+export function useRunsSubagents(threadRef: ScopedThreadRef, runningCount: number): boolean {
   // The count has the provider's own subagents; the shells have the delegated ones at any depth.
-  const delegated = useDescendantSubagentShells(props.threadRef).some(isSubagentShellActive);
-  const running = props.runningCount > 0 || delegated;
+  const delegated = useDescendantSubagentShells(threadRef).some(isSubagentShellActive);
+  const running = runningCount > 0 || delegated;
   const [gate, setGate] = useState<{ running: boolean; closesAtMs: number | null }>({
     running,
     closesAtMs: null,
@@ -263,7 +265,14 @@ export function SidebarSubagentTree(
     setGate(() => ({ running, closesAtMs: running ? null : Date.now() + SUBAGENT_LINGER_MS }));
   }
   const closed = useDeadlinePassed(gate.closesAtMs);
-  if (!running && (gate.closesAtMs === null || closed)) return null;
+  return running || (gate.closesAtMs !== null && !closed);
+}
+
+/** The subagents a thread is running, under its sidebar row. */
+export function SidebarSubagentTree(
+  props: SidebarSubagentTreeProps & { readonly runningCount: number },
+) {
+  if (!useRunsSubagents(props.threadRef, props.runningCount)) return null;
   return <SidebarSubagentRows threadRef={props.threadRef} inFolder={props.inFolder ?? false} />;
 }
 
@@ -282,7 +291,7 @@ function SidebarSubagentRows({ threadRef, inFolder }: SidebarSubagentTreeProps) 
     <ul
       aria-label={gt`Subagents`}
       className={cn(
-        "m-0 flex list-none flex-col pe-0.5 pb-1 text-sidebar-foreground",
+        "m-0 flex list-none flex-col pe-1.5 pb-1 text-sidebar-foreground",
         inFolder ? "ps-9" : "ps-4",
       )}
       // The row's list item starts a drag.
@@ -299,9 +308,8 @@ function SidebarSubagentRows({ threadRef, inFolder }: SidebarSubagentTreeProps) 
             current={current}
             className={cn(
               "pe-2",
-              current
-                ? "bg-sidebar-row-active"
-                : childThreadId !== null && "hover:bg-sidebar-row-hover",
+              current && "bg-sidebar-row-active",
+              childThreadId !== null && "hover:bg-sidebar-row-hover",
             )}
             triggerProps={childThreadId === null ? null : { onClick: () => open(childThreadId) }}
           />
@@ -311,7 +319,53 @@ function SidebarSubagentRows({ threadRef, inFolder }: SidebarSubagentTreeProps) 
   );
 }
 
-function subagentTone(entry: SubagentTreeEntry) {
+/** The subagents a thread is running, in its card: each with its provider, model and time. */
+export function SubagentCardRows(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly runningCount: number;
+  readonly limit?: number;
+  readonly onOpen?: (threadId: ThreadId) => void;
+  /** Takes every row, even one with no thread to open. */
+  readonly onPick?: (entry: SubagentTreeEntry) => void;
+}) {
+  if (!useRunsSubagents(props.threadRef, props.runningCount)) return null;
+  return <SubagentCardList {...props} />;
+}
+
+function SubagentCardList(props: ComponentProps<typeof SubagentCardRows>) {
+  const gt = useGT();
+  const { threadRef, limit = Number.POSITIVE_INFINITY, onOpen, onPick } = props;
+  const rows = useVisibleSubagents(threadRef);
+  if (rows.length === 0) return null;
+  const more = rows.length - limit;
+  return (
+    <ul aria-label={gt`Subagents`} className="m-0 flex list-none flex-col p-0">
+      {rows.slice(0, limit).map((entry) => {
+        const { childThreadId } = entry;
+        return (
+          <DockRow
+            key={entry.key}
+            threadRef={threadRef}
+            entry={entry}
+            compact
+            triggerProps={
+              onPick
+                ? { onClick: () => onPick(entry) }
+                : onOpen && childThreadId !== null
+                  ? { onClick: () => onOpen(childThreadId) }
+                  : null
+            }
+          />
+        );
+      })}
+      {more > 0 ? (
+        <li className="px-3.5 py-1 text-xs text-muted-foreground">{gt`${{ count: more }} more`}</li>
+      ) : null}
+    </ul>
+  );
+}
+
+export function subagentTone(entry: SubagentTreeEntry) {
   if (entry.request === "approval" || entry.request === "user_input") return "attention";
   if (entry.active) return "active";
   if (entry.status === "completed") return "done";
@@ -333,7 +387,7 @@ const TRAILING_CLASS = {
   stopped: "text-muted-foreground",
 };
 
-function DockAvatar(props: {
+export function DockAvatar(props: {
   readonly threadRef: ScopedThreadRef;
   readonly entry: SubagentTreeEntry;
   readonly status?: OrchestrationV2TurnItemStatus;
@@ -355,8 +409,10 @@ function DockRow(props: {
   readonly entry: SubagentTreeEntry;
   /** Null when the subagent has no thread to open. */
   readonly triggerProps: Record<string, unknown> | null;
+  /** For a narrow card: the model goes before the detail, so the title has the first line. */
+  readonly compact?: boolean;
 }) {
-  const { entry, triggerProps } = props;
+  const { entry, triggerProps, compact = false } = props;
   const gt = useGT();
   const messages = useMessages();
   const provider = useEnvironmentProviders()
@@ -373,7 +429,7 @@ function DockRow(props: {
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="truncate text-sm font-medium text-foreground">{entry.title}</span>
-          {model === null ? null : (
+          {model === null || compact ? null : (
             <span className="shrink-0 text-2xs text-muted-foreground">{model}</span>
           )}
         </span>
@@ -383,6 +439,9 @@ function DockRow(props: {
             tone === "attention" ? "text-warning-foreground" : "text-muted-foreground",
           )}
         >
+          {compact && model !== null ? (
+            <span className="text-muted-foreground">{`${model} · `}</span>
+          ) : null}
           {entry.request === "approval"
             ? gt`Needs approval`
             : entry.request === "user_input"
@@ -396,6 +455,7 @@ function DockRow(props: {
       <ArrowUpRightIcon
         aria-hidden
         className={cn(
+          compact && "hidden",
           "-ms-1 size-3.5 shrink-0 text-muted-foreground opacity-40 transition-[opacity,translate] duration-200 ease-out group-hover/dock-row:translate-x-0.5 group-hover/dock-row:-translate-y-0.5 group-hover/dock-row:opacity-100 motion-reduce:transition-none",
           triggerProps === null && "invisible",
         )}
