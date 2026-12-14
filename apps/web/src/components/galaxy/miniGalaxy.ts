@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { GalaxyPlace, GalaxyStatus } from "~/lib/agentGalaxy";
+import type { GalaxyPalette, GalaxyPlace, GalaxyStatus } from "~/lib/agentGalaxy";
 
 export interface MiniGalaxyInput {
   readonly planets: ReadonlyArray<{
@@ -14,6 +14,16 @@ export interface MiniGalaxyInput {
     readonly text: string;
   }>;
   readonly idleText: string;
+  readonly palette: GalaxyPalette;
+  /** CSS colors for the names and the strip, from the theme in use. */
+  readonly ink: {
+    readonly attention: string;
+    readonly working: string;
+    readonly done: string;
+    readonly text: string;
+    readonly muted: string;
+    readonly canvas: string;
+  };
 }
 
 interface Session {
@@ -45,11 +55,7 @@ const PIP_TIMEOUT_MS = 4_000;
 const MAX_NAME_WIDTH = 220;
 const MAX_NAMES = 8;
 
-const AMBER = "#ffad52";
-const BLUE = "#5ca8ff";
-const GREEN = "#40db99";
-const NAME_COLOR: Partial<Record<GalaxyStatus, string>> = { needsYou: AMBER, working: "#d6e6ff" };
-const TALLY_COLOR = { needsYou: AMBER, working: BLUE, review: GREEN } as const;
+const FIRST_FRAME = "#060a14";
 
 // Owns its window outside React so it survives page changes, as the server preview's does.
 let session: Session | null = null;
@@ -147,38 +153,52 @@ function paintOverlay(
   context.font = `600 16px ${family}`;
   context.lineJoin = "round";
   context.lineWidth = 4;
+  const ink = input?.ink;
+  const nameColor: Partial<Record<GalaxyStatus, string | undefined>> = {
+    needsYou: ink?.attention,
+    working: ink?.text,
+  };
   let named = 0;
   for (const place of places) {
-    const color = NAME_COLOR[place.status];
+    const color = nameColor[place.status];
     const title = titles.get(place.key);
     if (color === undefined || title === undefined || named >= MAX_NAMES) continue;
     const y = (place.y + place.size) * SCALE + 18;
     if (y > OUT_HEIGHT - STRIP - 4) continue;
     const text = fitName(context, title);
-    context.strokeStyle = "rgba(5, 10, 20, 0.85)";
+    context.globalAlpha = 0.85;
+    context.strokeStyle = ink?.canvas ?? FIRST_FRAME;
     context.strokeText(text, place.x * SCALE, y);
+    context.globalAlpha = 1;
     context.fillStyle = color;
     context.fillText(text, place.x * SCALE, y);
     named += 1;
   }
-  context.fillStyle = "rgba(5, 10, 20, 0.72)";
+  context.globalAlpha = 0.72;
+  context.fillStyle = ink?.canvas ?? FIRST_FRAME;
   context.fillRect(0, OUT_HEIGHT - STRIP, OUT_WIDTH, STRIP);
+  context.globalAlpha = 1;
   context.textAlign = "left";
   context.textBaseline = "middle";
   context.font = `500 20px ${family}`;
   const middle = OUT_HEIGHT - STRIP / 2;
   if (input === null || input.tallies.length === 0) {
-    context.fillStyle = "#9fb0c8";
+    context.fillStyle = ink?.muted ?? "#9fb0c8";
     context.fillText(input?.idleText ?? "", 24, middle);
     return;
   }
+  const tallyColor = {
+    needsYou: input.ink.attention,
+    working: input.ink.working,
+    review: input.ink.done,
+  };
   let x = 24;
   for (const tally of input.tallies) {
-    context.fillStyle = TALLY_COLOR[tally.tone];
+    context.fillStyle = tallyColor[tally.tone];
     context.beginPath();
     context.arc(x + 6, middle, 6, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#e6edf8";
+    context.fillStyle = input.ink.text;
     context.fillText(tally.text, x + 20, middle);
     x += 20 + context.measureText(tally.text).width + 28;
   }
@@ -202,7 +222,7 @@ function createSession(): Session {
   const sink = createFrameSink(output);
   // The first frame is in the stream before the window asks for it.
   if (context) {
-    context.fillStyle = "#060a14";
+    context.fillStyle = latest?.ink.canvas ?? FIRST_FRAME;
     context.fillRect(0, 0, OUT_WIDTH, OUT_HEIGHT);
   }
   sink.push();
@@ -244,6 +264,7 @@ function createSession(): Session {
   };
   const apply = () => {
     if (!galaxy || !current) return;
+    galaxy.setPalette(current.palette);
     galaxy.setScene({
       planets: current.planets.map(({ key, status }) => ({ key, status })),
       links: [],

@@ -2932,30 +2932,38 @@ code {
   outline: none;
 }
 
-/* Space is dark whatever the theme, so what stands on it has its own colors. */
+/* Space is dark whatever the theme: GalaxyPage writes the dark half of the theme in use as
+   --app-theme-* on the stage, and its tokens are mapped from those here. */
 @utility galaxy-stage {
-  --background: #060a13;
-  --foreground: #eef4fc;
-  --contrast-foreground: #eef4fc;
-  --card: #0d1524;
-  --card-foreground: #eef4fc;
-  --popover: #121b2c;
-  --popover-foreground: #eef4fc;
-  --muted: #18233a;
-  --muted-foreground: #a9bdd8;
-  --contrast-muted-foreground: #a9bdd8;
-  --accent: #1d2a44;
-  --accent-foreground: #eef4fc;
-  --secondary: #1d2a44;
-  --secondary-foreground: #eef4fc;
-  --sidebar: #0d1524;
-  --sidebar-foreground: #eef4fc;
-  --border: rgb(255 255 255 / 12%);
-  --input: rgb(255 255 255 / 16%);
-  --ring: #f5bd68;
-  --primary: #f5bd68;
-  --primary-foreground: #1a1408;
-  --warning-foreground: #f5bd68;
+  --background: var(--app-theme-canvas);
+  --foreground: var(--app-theme-text);
+  --contrast-foreground: var(--app-theme-text);
+  --card: var(--app-theme-surface);
+  --card-foreground: var(--app-theme-text);
+  --popover: var(--app-theme-surface-overlay);
+  --popover-foreground: var(--app-theme-text);
+  --muted: var(--app-theme-muted);
+  --muted-foreground: var(--app-theme-muted-foreground);
+  --contrast-muted-foreground: var(--app-theme-muted-foreground);
+  --accent: var(--app-theme-accent-surface);
+  --accent-foreground: var(--app-theme-accent-surface-foreground);
+  --secondary: var(--app-theme-secondary);
+  --secondary-foreground: var(--app-theme-secondary-foreground);
+  --sidebar: var(--app-theme-sidebar);
+  --sidebar-foreground: var(--app-theme-sidebar-foreground);
+  --border: var(--app-theme-border);
+  --input: var(--app-theme-input);
+  --ring: var(--app-theme-focus);
+  /* Primary marks the agents that need the user, so it matches their planets. */
+  --primary: var(--galaxy-attention);
+  --primary-foreground: var(--galaxy-attention-foreground);
+  --error: var(--app-theme-error);
+  --error-foreground: var(--app-theme-error-foreground);
+  --destructive: var(--galaxy-failed);
+  --warning: var(--galaxy-limited);
+  --warning-foreground: var(--app-theme-warning-foreground);
+  --info: var(--galaxy-working);
+  --success: var(--galaxy-done);
 
   /* A light theme's own glass is pale. */
   :root:not(.dark) & .dropdown-glass {
@@ -2963,9 +2971,6 @@ code {
     border-color: var(--border) !important;
   }
 
-  --info: #6fb0ff;
-  --success: #5fdca8;
-  --destructive: #ff8b92;
   color-scheme: dark;
 }
 
@@ -3001,9 +3006,9 @@ code {
 
 @utility galaxy-label {
   text-shadow:
-    0 0 4px #060a13,
-    0 0 10px #060a13,
-    0 1px 14px #060a13;
+    0 0 4px var(--background),
+    0 0 10px var(--background),
+    0 1px 14px var(--background);
 }
 
 @media (prefers-reduced-motion: no-preference) {

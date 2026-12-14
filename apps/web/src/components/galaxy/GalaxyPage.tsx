@@ -11,6 +11,7 @@ import {
   MessageCircleQuestionIcon,
   StarIcon,
   SunDimIcon,
+  SunIcon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -20,9 +21,11 @@ import { useMessages } from "gt-react";
 
 import { isElectron } from "~/env";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import {
   createAgentGalaxy,
+  GALAXY_SUN_KEY,
   type AgentGalaxy,
   type GalaxyMoonTone,
   type GalaxyStatus,
@@ -38,6 +41,7 @@ import {
 } from "~/state/environments";
 import { environmentThreadDetails } from "~/state/threads";
 import { threadTriagePermitted } from "~/state/use-orchestration-command";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { buildThreadRouteParams } from "~/threadRoutes";
 
 import { HomeRequest } from "../home/HomeNeedsCard";
@@ -71,19 +75,23 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { FilmBar } from "./FilmBar";
 import { filmSceneAt } from "./film.logic";
 import { finishedByDay } from "./finishedTasks.logic";
+import { galaxyPalette, galaxyThemeStyle, useGalaxyColors } from "./galaxyPalette";
+import { GalaxyQualityMenu } from "./GalaxyQualityMenu";
+import { useGalaxyQuality } from "./useGalaxyQuality";
 import { MiniGalaxyButton } from "./MiniGalaxyButton";
 import { PlanetReply } from "./PlanetReply";
 import { useContextFill } from "./useContextFill";
 import { useDayFilm } from "./useDayFilm";
 import { useFinishedTasks } from "./useFinishedTasks";
 import { useSharedEdits } from "./useSharedEdits";
-import { useUsageSun } from "./useUsageSun";
+import { useUsageSun, type SunUsage, type SunWindow } from "./useUsageSun";
 
 /** More rocks than this only crowd the belt; the newest stay. */
 const MAX_IDLE = 48;
 /** As many as the canvas draws around one planet. */
 const MAX_MOONS = 8;
-const INSETS = { top: 4, bottom: 56 };
+// The page header floats over the sky.
+const INSETS = { top: 52, bottom: 56 };
 const SHOW_IDLE_KEY = "t3code.galaxyShowsIdle";
 
 interface Planet {
@@ -326,13 +334,21 @@ function usePlanetDetails(thread: HomeThread, followCheckout: boolean) {
 }
 
 /** What the planet under the pointer is, beside it. The planet itself takes the clicks. */
+/** What the sun knows: how much of the plan is left. */
+interface SunReport {
+  readonly usage: SunUsage;
+  readonly now: number;
+}
+
 function HoverCard(props: {
   readonly galaxy: AgentGalaxy;
   readonly planets: ReadonlyArray<Planet>;
   readonly pickedKey: string | null;
+  readonly sun: SunReport;
 }) {
   const { galaxy } = props;
   const key = useSyncExternalStore(galaxy.subscribeHover, galaxy.hoveredKey);
+  if (key === GALAXY_SUN_KEY) return <SunCardBody galaxy={galaxy} report={props.sun} />;
   const planet = props.planets.find((option) => option.key === key);
   if (planet === undefined || key === props.pickedKey) return null;
   return <HoverCardBody key={key} galaxy={galaxy} planet={planet} />;
@@ -377,6 +393,97 @@ function HoverCardBody(props: { readonly galaxy: AgentGalaxy; readonly planet: P
   );
 }
 
+/** What is left of a limit, worded as the app's setting asks. */
+function limitAmount(window: SunWindow, showUsed: boolean, gt: ReturnType<typeof useGT>) {
+  return showUsed
+    ? gt`${{ percent: Math.round(window.usedPercent) }}% used`
+    : gt`${{ percent: Math.round(window.remainingPercent) }}% left`;
+}
+
+function SunCardBody(props: { readonly galaxy: AgentGalaxy; readonly report: SunReport }) {
+  const { galaxy, report } = props;
+  const { usage } = report;
+  const gt = useGT();
+  const m = useMessages();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const place = (element: HTMLElement | null) =>
+    element === null ? undefined : galaxy.attachCard(element);
+  return (
+    <div
+      ref={place}
+      aria-hidden
+      data-galaxy-card
+      className="pointer-events-none absolute top-0 left-0 z-600 w-72"
+    >
+      <span className="galaxy-card-tie absolute h-px w-4 bg-foreground/40" />
+      <div className="galaxy-card-rise dropdown-glass grid gap-2.5 rounded-md p-2.5 text-xs text-popover-foreground shadow-xl shadow-black/25">
+        <div className="flex items-center gap-1.5 px-1.5">
+          <SunIcon aria-hidden className="size-3.5 text-primary" />
+          <span className="font-medium">
+            <T>Plan limits</T>
+          </span>
+          <span className="ms-auto text-2xs text-muted-foreground">
+            <T>Click to recenter</T>
+          </span>
+        </div>
+        {usage.providers.map((provider) => (
+          <div key={provider.driver} className="grid gap-0.5">
+            <span className="flex items-center gap-1.5 px-1.5 text-2xs text-muted-foreground">
+              <span
+                aria-hidden
+                className="size-1.5 rounded-full"
+                style={{ backgroundColor: provider.color }}
+              />
+              {provider.name}
+            </span>
+            {provider.windows.map((window) => {
+              const shown = showUsed ? window.usedPercent : window.remainingPercent;
+              const untilReset =
+                window.resetsAt === null || window.resetsAt <= report.now
+                  ? null
+                  : formatDuration(window.resetsAt - report.now, m);
+              return (
+                <div key={window.id} className="grid gap-1 px-1.5 py-1">
+                  <div className="flex items-baseline gap-1.5 tabular-nums">
+                    <span className="shrink-0 font-medium">{window.label}</span>
+                    {untilReset ? (
+                      <span className="min-w-0 truncate text-2xs text-muted-foreground">
+                        {gt`resets in ${{ duration: untilReset }}`}
+                      </span>
+                    ) : null}
+                    <span className="ms-auto shrink-0 font-medium">
+                      {limitAmount(window, showUsed, gt)}
+                    </span>
+                  </div>
+                  <div className="h-1 overflow-hidden rounded-full bg-foreground/10">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.min(100, Math.max(0, shown))}%`,
+                        backgroundColor: provider.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {usage.providers.length === 0 ? (
+          <p className="m-0 px-1.5 text-muted-foreground">
+            <T>No agent reports plan limits.</T>
+          </p>
+        ) : null}
+        {usage.notices.map((notice) => (
+          <p key={notice} className="m-0 px-1.5 text-2xs text-muted-foreground">
+            {notice}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The planet the user looks at: what it waits for, what it runs, and the way into it. */
 function PlanetCard(props: {
   readonly planet: Planet;
@@ -412,7 +519,7 @@ function PlanetCard(props: {
       aria-label={thread.title}
       tabIndex={-1}
       ref={focusOnMount}
-      className="absolute top-4 left-4 z-600 flex max-h-[calc(100%-4.5rem)] w-80 max-w-[calc(100%-2rem)] flex-col gap-3 rounded-2xl border border-border bg-card/92 p-4 outline-none transition-opacity duration-300 starting:opacity-0"
+      className="absolute top-[calc(var(--workspace-topbar-height)+0.25rem)] left-4 z-600 flex max-h-[calc(100%-var(--workspace-topbar-height)-4rem)] w-80 max-w-[calc(100%-2rem)] flex-col gap-3 rounded-2xl border border-border bg-card/92 p-4 outline-none transition-opacity duration-300 starting:opacity-0"
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -431,7 +538,7 @@ function PlanetCard(props: {
           <XIcon aria-hidden />
         </Button>
       </div>
-      <div className="-mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4">
+      <div className="edge-scroll-fade -mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4">
         <div className="grid shrink-0 gap-1.5 text-xs text-muted-foreground">
           <ThreadDetailLines {...details} />
         </div>
@@ -517,7 +624,7 @@ function MoonCard(props: {
         event.stopPropagation();
         onBack();
       }}
-      className="absolute top-4 left-4 z-600 flex max-h-[calc(100%-4.5rem)] w-80 max-w-[calc(100%-2rem)] flex-col gap-3 rounded-2xl border border-border bg-card/92 p-4 outline-none transition-opacity duration-300 starting:opacity-0"
+      className="absolute top-[calc(var(--workspace-topbar-height)+0.25rem)] left-4 z-600 flex max-h-[calc(100%-var(--workspace-topbar-height)-4rem)] w-80 max-w-[calc(100%-2rem)] flex-col gap-3 rounded-2xl border border-border bg-card/92 p-4 outline-none transition-opacity duration-300 starting:opacity-0"
     >
       <div className="flex items-start gap-2">
         <Button
@@ -553,7 +660,7 @@ function MoonCard(props: {
           <AgentElapsed agent={entry} />
         </span>
       </div>
-      <div className="-mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4 text-sm">
+      <div className="edge-scroll-fade -mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4 text-sm">
         {entry.request === null ? null : <HomeRequest thread={planet.thread} />}
         {entry.prompt === null ? null : (
           <div className="grid gap-1">
@@ -635,9 +742,13 @@ export function GalaxyPage() {
   const day = useDayFilm(filmState !== null);
   const navigate = useNavigate();
   const edits = useSharedEdits(working);
-  const usage = useUsageSun();
   const finished = useFinishedTasks();
   const nowMinute = useNowMinute();
+  const usage = useUsageSun(Date.parse(`${nowMinute}:00Z`));
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const spaceColors = useGalaxyColors();
+  const { quality } = useGalaxyQuality();
+  const palette = JSON.stringify(galaxyPalette(spaceColors));
   const mount = (canvas: HTMLCanvasElement | null) => {
     if (canvas === null) return;
     const made = createAgentGalaxy(canvas, { insets: INSETS });
@@ -672,11 +783,9 @@ export function GalaxyPage() {
     planets: planets.map(({ key, status }) => ({ key, status })),
     links: film ? [] : edits.map(({ from, to }) => ({ from, to })),
   });
-  const sunLight = usage === null ? 1 : 1 - 0.6 * Math.max(0, (usage.usedPercent - 50) / 50);
+  const finishedDays = finishedByDay(finished.tasks, Date.parse(`${nowMinute}:00Z`));
   const days = new Map(
-    finishedByDay(finished.tasks, Date.parse(`${nowMinute}:00Z`)).flatMap(({ daysAgo, keys }) =>
-      keys.map((key) => [key, daysAgo] as const),
-    ),
+    finishedDays.flatMap(({ daysAgo, keys }) => keys.map((key) => [key, daysAgo] as const)),
   );
   const trophies = JSON.stringify(
     finished.tasks.map(({ key }) => ({ key, daysAgo: days.get(key) ?? 0 })),
@@ -690,10 +799,14 @@ export function GalaxyPage() {
   useEffect(() => {
     galaxy?.focus(focusKey, moonKey);
   }, [galaxy, focusKey, moonKey]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the sun is drawn on a canvas.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the quality sets how a canvas draws.
   useEffect(() => {
-    galaxy?.setSun(sunLight);
-  }, [galaxy, sunLight]);
+    galaxy?.setQuality(quality);
+  }, [galaxy, quality]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the theme's colors paint a canvas.
+  useEffect(() => {
+    galaxy?.setPalette(JSON.parse(palette));
+  }, [galaxy, palette]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the stars are drawn on a canvas.
   useEffect(() => {
     galaxy?.setTrophies(JSON.parse(trophies));
@@ -725,8 +838,14 @@ export function GalaxyPage() {
       role="main"
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <WorkspacePageHeader electron={isElectron}>
+      <div
+        className="dark galaxy-stage relative isolate flex min-h-0 min-w-0 flex-1 bg-background text-foreground"
+        style={galaxyThemeStyle(spaceColors)}
+      >
+        <WorkspacePageHeader
+          electron={isElectron}
+          className="galaxy-label absolute inset-x-0 top-0 z-650 bg-linear-to-b from-background/80 via-background/40 to-transparent"
+        >
           <WorkspaceBreadcrumb ariaLabel={title}>
             <WorkspaceBreadcrumbItem current>
               <h1 className="truncate">{title}</h1>
@@ -751,11 +870,12 @@ export function GalaxyPage() {
             >
               <ClapperboardIcon aria-hidden />
             </SharedTooltipTrigger>
+            <GalaxyQualityMenu />
             <MiniGalaxyButton />
           </div>
         </WorkspacePageHeader>
         <div
-          className="dark galaxy-stage relative isolate min-h-0 flex-1 touch-none overflow-clip bg-background text-foreground select-none"
+          className="absolute inset-0 touch-none overflow-clip select-none"
           onKeyDown={(event) => {
             if (event.key !== "Escape" || focusKey === null) return;
             event.stopPropagation();
@@ -793,7 +913,17 @@ export function GalaxyPage() {
               <T>This window cannot draw the galaxy. Your threads are in Home.</T>
             </p>
           ) : null}
-          {galaxy ? <HoverCard galaxy={galaxy} planets={planets} pickedKey={focusKey} /> : null}
+          {galaxy ? (
+            <HoverCard
+              galaxy={galaxy}
+              planets={planets}
+              pickedKey={focusKey}
+              sun={{
+                usage,
+                now: Date.parse(`${nowMinute}:00Z`),
+              }}
+            />
+          ) : null}
           {pickedPlanet ? (
             <PlanetCard
               key={pickedPlanet.key}
@@ -839,10 +969,15 @@ export function GalaxyPage() {
                     {gt`${{ count: finished.tasks.length }} settled in 30 days`}
                   </li>
                 ) : null}
-                {usage !== null && usage.usedPercent >= 50 ? (
-                  <li className="flex items-center gap-1.5">
-                    <SunDimIcon aria-hidden className="size-3.5 text-warning" />
-                    {gt`${{ percent: Math.round(usage.usedPercent) }}% of ${{ limit: usage.label }} used`}
+                {usage.tightest ? (
+                  <li
+                    className={cn(
+                      "flex items-center gap-1.5",
+                      usage.tightest.window.remainingPercent <= 20 && "text-warning",
+                    )}
+                  >
+                    <SunDimIcon aria-hidden className="size-3.5" />
+                    {gt`${{ limit: `${usage.tightest.provider.name} · ${usage.tightest.window.label}` }}: ${{ amount: limitAmount(usage.tightest.window, showUsed, gt) }}`}
                   </li>
                 ) : null}
               </ul>

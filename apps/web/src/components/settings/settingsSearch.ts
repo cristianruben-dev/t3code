@@ -451,6 +451,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("latex tex katex equations formulas markdown")],
   },
   {
+    id: "galaxy-quality",
+    title: msg("Galaxy quality"),
+    to: "/settings/appearance",
+    searchTerms: [msg("battery saver power performance graphics planets bloom")],
+  },
+  {
     id: "panel-animations",
     title: msg("Panel animations"),
     to: "/settings/appearance",

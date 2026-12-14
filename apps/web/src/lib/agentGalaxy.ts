@@ -9,6 +9,11 @@ import {
   type LabelSide,
 } from "./agentGalaxy.logic";
 import * as shaders from "./agentGalaxy.shaders";
+import {
+  GALAXY_QUALITY,
+  type GalaxyQuality,
+  type GalaxyQualityProfile,
+} from "./agentGalaxy.quality";
 
 export type GalaxyStatus = "needsYou" | "working" | "failed" | "limited" | "done" | "idle";
 export type GalaxyMoonTone = "attention" | "active" | "done" | "failed" | "stopped";
@@ -56,7 +61,21 @@ export interface GalaxyElements {
 }
 
 type Vec = readonly [number, number, number];
-type Rgb = Vec;
+export type Rgb = Vec;
+
+/** The colors the canvas paints with; the page derives them from the theme. */
+export interface GalaxyPalette {
+  readonly needsYou: Rgb;
+  readonly working: Rgb;
+  readonly done: Rgb;
+  readonly failed: Rgb;
+  readonly limited: Rgb;
+  readonly idle: Rgb;
+  readonly star: Rgb;
+  readonly skyBase: Rgb;
+  readonly skyGlow: Rgb;
+  readonly dust: Rgb;
+}
 
 interface Moon {
   readonly key: string;
@@ -133,31 +152,34 @@ interface Wave {
   readonly startedAt: number;
 }
 
-const AMBER: Rgb = [1, 0.68, 0.32];
-const BLUE: Rgb = [0.36, 0.66, 1];
-const GREEN: Rgb = [0.25, 0.86, 0.6];
-const RED: Rgb = [1, 0.34, 0.38];
-const GREY: Rgb = [0.4, 0.47, 0.6];
-const STAR: Rgb = [0.75, 0.85, 1];
+/** What the hover reports while the pointer is on the sun. */
+export const GALAXY_SUN_KEY = "galaxy:sun";
+
+const DEFAULT_PALETTE: GalaxyPalette = {
+  needsYou: [1, 0.68, 0.32],
+  working: [0.36, 0.66, 1],
+  done: [0.25, 0.86, 0.6],
+  failed: [1, 0.34, 0.38],
+  limited: [1, 0.68, 0.32],
+  idle: [0.4, 0.47, 0.6],
+  star: [0.75, 0.85, 1],
+  skyBase: [0.024, 0.039, 0.075],
+  skyGlow: [0.1, 0.27, 0.55],
+  dust: [0.55, 0.68, 1],
+};
+const SUN_GOLD: Rgb = [1, 0.66, 0.34];
+/** The share left at which the ring turns to the limited color. */
 const SUN: Pick<Body, "position" | "at"> = {
   position: [0, 0, 0],
   at: { angle: 0, radius: 0, size: 1.1 },
 };
-const STATUS_COLOR: Record<GalaxyStatus, Rgb> = {
-  needsYou: AMBER,
-  working: BLUE,
-  failed: RED,
-  limited: AMBER,
-  done: GREEN,
-  idle: GREY,
-};
 const GOLD: Rgb = [1, 0.8, 0.42];
-const MOON_COLOR: Record<GalaxyMoonTone, Rgb> = {
-  attention: AMBER,
-  active: BLUE,
-  done: GREEN,
-  failed: RED,
-  stopped: GREY,
+const MOON_STATUS: Record<GalaxyMoonTone, GalaxyStatus> = {
+  attention: "needsYou",
+  active: "working",
+  done: "done",
+  failed: "failed",
+  stopped: "idle",
 };
 /** A planet with the lowest number keeps its label when two labels meet. */
 const LABEL_RANK: Record<GalaxyStatus, number> = {
@@ -173,10 +195,14 @@ const WAVE_SECONDS = 3;
 const BURST_SECONDS = 1.1;
 const DIVE_MS = 460;
 const LENS = 2.75;
-const FRAME_MS = 30;
+/** What a galaxy draws before anyone picks a quality: the original renderer. */
+const ORIGINAL: GalaxyQualityProfile = { ...GALAXY_QUALITY.saver, pixelRatio: 1.5, frameMs: 30 };
 const MAX_MOONS = 8;
 const ROCK = 4;
 const MOON_KINDS = [ROCK, 1, 3, 5];
+const MAX_SURFACES = 32;
+/** How much each kind's painted height lifts its light and shade. */
+const BUMP = [0.05, 0.09, 0, 0.05, 0.12, 0.05];
 const MAX_TROPHIES = 300;
 const TROPHY_DAYS = 30;
 const COMET_SECONDS = 2.2;
@@ -201,6 +227,25 @@ const onCircle = (radius: number, angle: number, lean: number): Vec => {
 };
 const turn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+interface Frames {
+  readonly width: number;
+  readonly height: number;
+  readonly samples: number;
+  /** Multisampled when the quality asks for it; otherwise the scene itself. */
+  draw: WebGLFramebuffer;
+  readonly scene: WebGLFramebuffer;
+  readonly sceneImage: WebGLTexture;
+  readonly levels: Array<{
+    buffer: WebGLFramebuffer;
+    image: WebGLTexture;
+    width: number;
+    height: number;
+  }>;
+  readonly buffers: WebGLFramebuffer[];
+  readonly stores: WebGLRenderbuffer[];
+  readonly textures: WebGLTexture[];
+}
 
 interface Program {
   readonly program: WebGLProgram;
@@ -291,9 +336,19 @@ function createResources(gl: WebGL2RenderingContext) {
     cells: createProgram(gl, shaders.FULL_VERTEX, shaders.CELLS),
     points: createProgram(gl, shaders.POINTS_VERTEX, shaders.POINTS),
     planet: createProgram(gl, BILLBOARD, NOISE + shaders.PLANET),
+    planetHd: createProgram(gl, BILLBOARD, shaders.HD + NOISE + shaders.PLANET),
+    bright: createProgram(gl, shaders.FULL_VERTEX, shaders.BRIGHT),
+    blurDown: createProgram(gl, shaders.FULL_VERTEX, shaders.BLUR_DOWN),
+    blurUp: createProgram(gl, shaders.FULL_VERTEX, shaders.BLUR_UP),
+    compose: createProgram(gl, shaders.FULL_VERTEX, shaders.COMPOSE),
     glow: createProgram(gl, BILLBOARD, shaders.GLOW),
+    // Glows are tuned for a display that stops at white, so the light pass gets them that way.
+    glowHd: createProgram(gl, BILLBOARD, shaders.HD + shaders.GLOW),
     ribbon: createProgram(gl, shaders.RIBBON_VERTEX, shaders.RIBBON),
     ring: createProgram(gl, shaders.RING_VERTEX, shaders.RING),
+    ringHd: createProgram(gl, shaders.HD + shaders.RING_VERTEX, shaders.HD + shaders.RING),
+    bake: createProgram(gl, shaders.FULL_VERTEX, NOISE + shaders.BAKE),
+    bakeBuffer: gl.createFramebuffer(),
     beam: createProgram(gl, shaders.BEAM_VERTEX, shaders.BEAM),
     sparks: createProgram(gl, shaders.SPARKS_VERTEX, shaders.SPARKS),
     threads: createProgram(gl, shaders.POINTS_VERTEX, shaders.THREADS),
@@ -340,6 +395,8 @@ export function createAgentGalaxy(
   let time = options.startAt ?? 0;
   /** The orbits' own clock: it slows down while the user looks at one planet. */
   let orbitTime = time;
+  /** Everything behind the planets keeps this clock, so it stands still with them. */
+  let driftTime = time;
   let labelsAt = 0;
   let width = 0;
   /** Room for the controls over the sky. */
@@ -353,6 +410,12 @@ export function createAgentGalaxy(
   let flow = 1;
   /** Rises to 1 while one planet is in the spotlight. */
   let spotlight = 0;
+  /** Rises to 1 while the user points at the sun. */
+  let sunLook = 0;
+  let palette = DEFAULT_PALETTE;
+  let quality = ORIGINAL;
+  const statusColor = (status: GalaxyStatus): Rgb => palette[status];
+  const moonColor = (tone: GalaxyMoonTone): Rgb => palette[MOON_STATUS[tone]];
   let moonTime = time;
   let flaredAt = Number.NEGATIVE_INFINITY;
   let bursts: Burst[] = [];
@@ -364,8 +427,6 @@ export function createAgentGalaxy(
   let hoveredMoon: string | null = null;
   /** 1 while the moons move, 0 while the user looks at one of them. */
   let moonFlow = 1;
-  /** How bright the sun is; it fades as the user's plan runs out. */
-  const sun = { now: 1, goal: 1 };
   let trophies: readonly Trophy[] = [];
   let trophyShape: TrophyShape | null = null;
   let comets: Comet[] = [];
@@ -485,7 +546,7 @@ export function createAgentGalaxy(
     gl.uniform3fv(at.uU ?? null, up);
     gl.uniform3fv(at.uF ?? null, forward);
     gl.uniform2f(at.uP ?? null, lensX, LENS);
-    gl.uniform1f(at.uT ?? null, time);
+    gl.uniform1f(at.uT ?? null, driftTime);
     gl.uniform1f(at.uD ?? null, pixelRatio);
     return {
       float: (name: string, value: number) => gl.uniform1f(at[name] ?? null, value),
@@ -494,16 +555,280 @@ export function createAgentGalaxy(
       vec2: (name: string, x: number, y: number) => gl.uniform2f(at[name] ?? null, x, y),
       vec4: (name: string, x: number, y: number, z: number, w: number) =>
         gl.uniform4f(at[name] ?? null, x, y, z, w),
+      vec4s: (name: string, values: Float32Array) =>
+        gl.uniform4fv(at[`${name}[0]`] ?? null, values),
     };
   }
 
   function resize() {
-    pixelRatio = Math.min(devicePixelRatio || 1, 1.5);
+    pixelRatio = Math.min(devicePixelRatio || 1, quality.pixelRatio);
     const w = Math.round(width * pixelRatio);
     const h = Math.round(height * pixelRatio);
     if (canvas.width === w && canvas.height === h) return;
     canvas.width = w;
     canvas.height = h;
+  }
+
+  /** Each planet's surface, painted once into a cube texture: color, and height in alpha. */
+  interface Surface {
+    texture: WebGLTexture;
+    kind: number;
+    seed: number;
+    size: number;
+    face: number;
+    used: number;
+  }
+  const surfaces = new Map<string, Surface>();
+  let frameCount = 0;
+
+  function freeSurfaces() {
+    for (const surface of surfaces.values()) gl.deleteTexture(surface.texture);
+    surfaces.clear();
+  }
+
+  /** The finest painted surface ready for a body, asking for the wanted size if it is missing. */
+  function surfaceFor(kind: number, seed: number, size: number) {
+    const key = `${kind}:${seed}:${size}`;
+    let wanted = surfaces.get(key);
+    if (wanted === undefined) {
+      const made = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, made);
+      gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.floor(Math.log2(size)) + 1, gl.RGBA8, size, size);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      wanted = { texture: made, kind, seed, size, face: 0, used: frameCount };
+      surfaces.set(key, wanted);
+    }
+    wanted.used = frameCount;
+    if (wanted.face === 6) return wanted;
+    for (const other of [size / 2, size * 2, size / 4]) {
+      const ready = surfaces.get(`${kind}:${seed}:${other}`);
+      if (ready?.face === 6) {
+        ready.used = frameCount;
+        return ready;
+      }
+    }
+    return null;
+  }
+
+  /** Paints a few faces each frame, so new planets fill in without a stutter. */
+  function bakeSurfaces() {
+    let budget = 3 * 256 * 256;
+    let started = false;
+    for (const surface of surfaces.values()) {
+      while (surface.face < 6 && budget > 0) {
+        if (!started) {
+          started = true;
+          gl.disable(gl.BLEND);
+          gl.disable(gl.DEPTH_TEST);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, resources.bakeBuffer);
+          gl.bindVertexArray(resources.full.vertices);
+        }
+        gl.framebufferTexture2D(
+          gl.FRAMEBUFFER,
+          gl.COLOR_ATTACHMENT0,
+          gl.TEXTURE_CUBE_MAP_POSITIVE_X + surface.face,
+          surface.texture,
+          0,
+        );
+        gl.viewport(0, 0, surface.size, surface.size);
+        const set = use(resources.bake);
+        set.int("uFace", surface.face);
+        set.int("uK", surface.kind);
+        set.float("uSeed", surface.seed);
+        set.float("uN", surface.size);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        surface.face += 1;
+        budget -= surface.size * surface.size;
+        if (surface.face === 6) {
+          gl.bindTexture(gl.TEXTURE_CUBE_MAP, surface.texture);
+          gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+        }
+      }
+      if (budget <= 0) break;
+    }
+    // Forget the surfaces nobody has looked at for a while, oldest first.
+    if (surfaces.size > MAX_SURFACES) {
+      const old = [...surfaces.entries()]
+        .filter(([, surface]) => surface.used < frameCount - 1)
+        .sort((a, b) => a[1].used - b[1].used);
+      for (const [key, surface] of old.slice(0, surfaces.size - MAX_SURFACES)) {
+        gl.deleteTexture(surface.texture);
+        surfaces.delete(key);
+      }
+    }
+  }
+
+  const baking = () => [...surfaces.values()].some((surface) => surface.face < 6);
+
+  /** Where the scene draws before the light pass; null draws straight to the canvas. */
+  let target: WebGLFramebuffer | null = null;
+  let frames: Frames | null = null;
+  const floatColor = gl.getExtension("EXT_color_buffer_float") !== null;
+
+  function freeFrames() {
+    if (frames === null) return;
+    for (const buffer of frames.buffers) gl.deleteFramebuffer(buffer);
+    for (const store of frames.stores) gl.deleteRenderbuffer(store);
+    for (const texture of frames.textures) gl.deleteTexture(texture);
+    frames = null;
+  }
+
+  function texture(w: number, h: number) {
+    const made = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, made);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      floatColor ? gl.RGBA16F : gl.RGBA8,
+      w,
+      h,
+      0,
+      gl.RGBA,
+      floatColor ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+      null,
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return made;
+  }
+
+  /** The scene, its multisampled twin, and the halvings the bloom blurs through. */
+  function ensureFrames(): Frames {
+    const w = canvas.width;
+    const h = canvas.height;
+    const levels = quality.bloomLevels;
+    const most = floatColor
+      ? Number(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] ?? 0)
+      : gl.getParameter(gl.MAX_SAMPLES);
+    const samples = Math.min(quality.samples, most);
+    if (frames?.width === w && frames.height === h && frames.levels.length === levels) {
+      if (frames.samples === samples) return frames;
+    }
+    freeFrames();
+    const made: Frames = {
+      width: w,
+      height: h,
+      samples,
+      draw: gl.createFramebuffer(),
+      scene: gl.createFramebuffer(),
+      sceneImage: texture(w, h),
+      levels: [],
+      buffers: [],
+      stores: [],
+      textures: [],
+    };
+    made.buffers.push(made.draw, made.scene);
+    made.textures.push(made.sceneImage);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, made.scene);
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_2D,
+      made.sceneImage,
+      0,
+    );
+    const depth = gl.createRenderbuffer();
+    made.stores.push(depth);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+    if (samples > 0) {
+      const color = gl.createRenderbuffer();
+      made.stores.push(color);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, color);
+      gl.renderbufferStorageMultisample(
+        gl.RENDERBUFFER,
+        samples,
+        floatColor ? gl.RGBA16F : gl.RGBA8,
+        w,
+        h,
+      );
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, made.draw);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    } else {
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      gl.deleteFramebuffer(made.draw);
+      made.buffers.shift();
+      made.draw = made.scene;
+    }
+    let lw = w;
+    let lh = h;
+    for (let i = 0; i < levels; i += 1) {
+      lw = Math.max(1, Math.ceil(lw / 2));
+      lh = Math.max(1, Math.ceil(lh / 2));
+      const image = texture(lw, lh);
+      const buffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
+      made.levels.push({ buffer, image, width: lw, height: lh });
+      made.buffers.push(buffer);
+      made.textures.push(image);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    frames = made;
+    return made;
+  }
+
+  function bindImage(unit: number, image: WebGLTexture) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, image);
+  }
+
+  /** Blooms what shines past white and rolls it into the canvas. */
+  function finishFrame(made: Frames) {
+    const { width: w, height: h } = made;
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    if (made.draw !== made.scene) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, made.draw);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, made.scene);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    }
+    gl.bindVertexArray(resources.full.vertices);
+    const pass = (program: Program, from: WebGLTexture, to: Frames["levels"][number]) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to.buffer);
+      gl.viewport(0, 0, to.width, to.height);
+      const set = use(program);
+      bindImage(0, from);
+      set.int("uSrc", 0);
+      set.vec2("uSize", to.width, to.height);
+      return set;
+    };
+    const { levels } = made;
+    if (levels.length > 0) {
+      pass(resources.bright, made.sceneImage, levels[0]!).float("uCut", 1.15);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      for (let i = 1; i < levels.length; i += 1) {
+        pass(resources.blurDown, levels[i - 1]!.image, levels[i]!);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (let i = levels.length - 2; i >= 0; i -= 1) {
+        pass(resources.blurUp, levels[i + 1]!.image, levels[i]!);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.disable(gl.BLEND);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    const set = use(resources.compose);
+    bindImage(0, made.sceneImage);
+    bindImage(1, levels[0]?.image ?? made.sceneImage);
+    set.int("uScene", 0);
+    set.int("uBloom", 1);
+    set.vec2("uSize", w, h);
+    set.float("uGlow", levels.length > 0 ? 0.55 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   /** The sky is made of big pixels, so it is drawn small and then enlarged. */
@@ -522,6 +847,8 @@ export function createAgentGalaxy(
     gl.viewport(0, 0, columns, rows);
     const set = use(sky);
     set.vec2("uV", columns, rows);
+    set.vec("uSkyBase", palette.skyBase);
+    set.vec("uSkyGlow", palette.skyGlow);
     const wave = waves.at(-1);
     const body = wave?.key == null ? undefined : bodies.get(wave.key);
     const source = wave?.key === null ? toScreen([0, 0, 0]) : body?.screen;
@@ -540,9 +867,11 @@ export function createAgentGalaxy(
       set.vec4("uW", 0, 0, 0, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    use(cells).int("uCell", cell);
+    const lines = use(cells);
+    lines.int("uCell", cell);
+    lines.vec("uSkyBase", palette.skyBase);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -565,41 +894,59 @@ export function createAgentGalaxy(
       storm: number;
       alpha: number;
       light: number;
+      bake: number;
+      city: number;
+      ringed: number;
+      occluders: Array<{ at: Vec; size: number }>;
     }> = [];
+    const bake = quality.enhanced ? quality.bake : 0;
     for (const body of bodies.values()) {
       const idle = body.status === "idle";
-      const { kind } = bodyMotion(body.seed, idle);
+      const { kind, ringed } = bodyMotion(body.seed, idle);
+      const moons = body.moons.map((moon) => ({ at: moon.position, size: moon.size }));
       spheres.push({
         at: body.position,
         size: body.at.size,
         kind,
-        spin: time * 0.12 + (body.seed % 63) / 10,
+        spin: driftTime * 0.12 + (body.seed % 63) / 10,
         seed: (body.seed >>> 5) % 41,
-        tint: RED,
+        tint: palette.failed,
         tinted: body.status === "failed" ? 0.5 : 0,
         haze: body.haze.now,
         storm: body.status === "failed" ? 1 : body.status === "limited" ? 0.55 : 0,
         alpha: body.clear,
         light: lightOf(body),
+        bake: focused === body.key ? bake : bake / 2,
+        city: body.status === "working" && (kind === 0 || kind === 5) ? 1 : 0,
+        ringed: ringed ? 1 : 0,
+        occluders: moons.slice(0, 4),
       });
       body.moons.forEach((moon, index) => {
         spheres.push({
           at: moon.position,
           size: moon.size,
           kind: MOON_KINDS[moon.seed % MOON_KINDS.length]!,
-          spin: time * 0.3 + index * 3,
+          spin: driftTime * 0.3 + index * 3,
           seed: (moon.seed >>> 5) % 41,
-          tint: MOON_COLOR[moon.tone],
+          tint: moonColor(moon.tone),
           tinted: focusedMoon === null ? 0.7 : 0.35,
           haze: 0,
           storm: moon.tone === "failed" ? 1 : 0,
           alpha: body.clear,
           light: lightOf(body),
+          bake: Math.max(64, bake / 4),
+          city: 0,
+          ringed: 0,
+          occluders: [
+            { at: body.position, size: body.at.size },
+            ...moons.filter((_, other) => other !== index),
+          ].slice(0, 4),
         });
       });
     }
     const depth = (point: Vec) => dot(add(point, eye, -1), forward);
-    const set = use(resources.planet);
+    const occluders = new Float32Array(16);
+    const set = use(quality.enhanced ? resources.planetHd : resources.planet);
     gl.bindVertexArray(resources.quad.vertices);
     for (const sphere of spheres.sort((a, b) => depth(b.at) - depth(a.at))) {
       if (sphere.alpha < 0.02) continue;
@@ -614,6 +961,25 @@ export function createAgentGalaxy(
       set.float("uLight", sphere.light);
       set.float("uHaze", sphere.haze);
       set.float("uStorm", sphere.storm);
+      if (bake > 0) {
+        const surface = surfaceFor(sphere.kind, sphere.seed, sphere.bake);
+        if (surface !== null) {
+          gl.activeTexture(gl.TEXTURE2);
+          gl.bindTexture(gl.TEXTURE_CUBE_MAP, surface.texture);
+          gl.activeTexture(gl.TEXTURE0);
+          set.int("uSurf", 2);
+          set.float("uN", surface.size);
+        }
+        set.float("uBaked", surface === null ? 0 : 1);
+        set.float("uBump", BUMP[sphere.kind] ?? 0);
+        set.float("uCity", sphere.city);
+        set.float("uRinged", sphere.ringed);
+        occluders.fill(0);
+        sphere.occluders.forEach((occluder, index) => {
+          occluders.set([...occluder.at, occluder.size], index * 4);
+        });
+        set.vec4s("uOcc", occluders);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }
@@ -639,7 +1005,7 @@ export function createAgentGalaxy(
     const target = hovered === null ? undefined : bodies.get(hovered);
     layout.orbits.forEach((orbit, index) => {
       if (orbit.belt) return;
-      const color = orbit.group === 0 ? AMBER : BLUE;
+      const color = orbit.group === 0 ? palette.needsYou : palette.working;
       const chosen = target?.orbit === index;
       const base = chosen ? 0.1 + 0.4 * spotlight : 0.1 - 0.05 * spotlight;
       draw([0, 0, 0], { ...orbit, thick }, color, { from: 0, light: 0, base });
@@ -648,7 +1014,7 @@ export function createAgentGalaxy(
       const orbit = layout.orbits[body.orbit];
       if (orbit && body.status === "working") {
         const shape = { radius: body.at.radius, lean: orbit.lean, thick };
-        draw([0, 0, 0], shape, BLUE, {
+        draw([0, 0, 0], shape, palette.working, {
           from: body.at.angle,
           light: 0.75 * lightOf(body),
           base: 0,
@@ -661,7 +1027,7 @@ export function createAgentGalaxy(
         const shape = { radius, lean, thick: 0.012 * Math.max(1, camera.distance / 14) };
         const from = moon.angle + moonTime * speed;
         const light = 0.5 * Math.max(moon.grown, 0) * body.clear;
-        draw(body.position, shape, MOON_COLOR[moon.tone], { from, light, base: light * 0.12 });
+        draw(body.position, shape, moonColor(moon.tone), { from, light, base: light * 0.12 });
       });
     }
   }
@@ -669,8 +1035,10 @@ export function createAgentGalaxy(
   function drawPoints() {
     const { points, spiral, stars, belt } = resources;
     const set = use(points);
-    const draw = (shape: typeof spiral, from: number, spread: number, rise: number) => {
+    set.vec("uDust", palette.dust);
+    const draw = (shape: typeof spiral, from: number, spread: number, rise: number, tint = 0.5) => {
       set.vec("uSc", [from, spread, rise]);
+      set.float("uDustMix", tint);
       gl.bindVertexArray(shape.vertices);
       gl.drawArrays(gl.POINTS, 0, shape.count);
     };
@@ -679,14 +1047,14 @@ export function createAgentGalaxy(
     if (layout.belt !== null) draw(belt, layout.belt, 1.1, 1);
     if (trophyShape === null) return;
     const { points: gold, days } = trophyShape;
-    draw(gold, layout.reach * 1.06, layout.reach * 0.5, 1);
+    draw(gold, layout.reach * 1.06, layout.reach * 0.5, 1, 0);
     use(resources.threads).vec("uSc", [layout.reach * 1.06, layout.reach * 0.5, 1]);
     for (const { first, count } of days) gl.drawArrays(gl.LINE_STRIP, first, count);
   }
 
   function trophySpot({ out, angle, height: rise }: Trophy): Vec {
     const radius = layout.reach * (1.06 + out * 0.5);
-    const turned = angle + time * TROPHY_SPEED;
+    const turned = angle + driftTime * TROPHY_SPEED;
     return [Math.cos(turned) * radius, rise, Math.sin(turned) * radius];
   }
 
@@ -757,7 +1125,7 @@ export function createAgentGalaxy(
   }
 
   function glows() {
-    const set = use(resources.glow);
+    const set = use(quality.enhanced ? resources.glowHd : resources.glow);
     gl.bindVertexArray(resources.quad.vertices);
     return (at: Vec, size: number, color: Rgb, light: number, mode: number) => {
       set.vec("uO", at);
@@ -776,22 +1144,20 @@ export function createAgentGalaxy(
       if (body.status === "idle") continue;
       const beat = body.status === "needsYou" ? 1.05 + 0.4 * Math.sin(time * 3.2) : 0.5;
       const light = (body.key === focused ? beat * 0.45 : beat) * body.clear * lightOf(body);
-      draw(body.position, body.at.size * 2.35, STATUS_COLOR[body.status], light, 1);
+      draw(body.position, body.at.size * 2.35, statusColor(body.status), light, 1);
     }
   }
 
   function drawGlows() {
     const draw = glows();
-    const flash = 1 - 0.5 * spotlight + 0.9 * Math.exp(-Math.max(time - flaredAt, 0) * 2.2);
-    const light = sun.now * flash * (0.85 + 0.06 * Math.sin(time * 1.4));
-    // A tired sun is small and red.
-    const color: Rgb = [1, 0.3 + 0.36 * sun.now, 0.1 + 0.24 * sun.now];
-    draw([0, 0, 0], 2.4 + 1.1 * sun.now, color, light, 3);
-    draw([0, 0, 0], 9, [0.16, 0.36, 0.8], 0.22, 0);
+    const flash =
+      1 - 0.5 * spotlight + 0.3 * sunLook + 0.9 * Math.exp(-Math.max(time - flaredAt, 0) * 2.2);
+    draw([0, 0, 0], 3.5, SUN_GOLD, flash * (0.85 + 0.06 * Math.sin(time * 1.4)), 3);
+    draw([0, 0, 0], 9, palette.skyGlow, 0.22, 0);
     gl.disable(gl.DEPTH_TEST);
     for (const body of bodies.values()) {
       if (body.pointed < 0.02 || body.key === focused) continue;
-      const color = body.status === "idle" ? STAR : STATUS_COLOR[body.status];
+      const color = body.status === "idle" ? palette.star : statusColor(body.status);
       const least = (17 * body.at.size) / Math.max(body.screen.size, 1);
       const size = Math.max(body.at.size, least) * (2.6 - 0.9 * body.pointed);
       draw(body.position, size, color, body.pointed, 4);
@@ -799,7 +1165,7 @@ export function createAgentGalaxy(
     const front = focused === null ? undefined : bodies.get(focused);
     for (const moon of front?.moons ?? []) {
       if (moon.key !== hoveredMoon || moon.key === focusedMoon) continue;
-      draw(moon.position, moon.size * 2, MOON_COLOR[moon.tone], 0.9, 4);
+      draw(moon.position, moon.size * 2, moonColor(moon.tone), 0.9, 4);
     }
     for (const comet of comets) {
       const landed = (time - comet.startedAt) / COMET_SECONDS - 0.75;
@@ -825,7 +1191,7 @@ export function createAgentGalaxy(
       if (!body) continue;
       set.vec("uO", body.position);
       set.float("uS", body.at.size);
-      set.vec("uG", body.status === "idle" ? STAR : STATUS_COLOR[body.status]);
+      set.vec("uG", body.status === "idle" ? palette.star : statusColor(body.status));
       set.float("uB", (time - burst.startedAt) / BURST_SECONDS);
       gl.drawArrays(gl.POINTS, 0, resources.beads.count);
     }
@@ -928,13 +1294,21 @@ export function createAgentGalaxy(
     }
   }
 
-  /** Beside the planet under the pointer, on the side with room. */
+  /** Beside the planet or the sun under the pointer, on the side with room. */
   function moveCard() {
-    const body = hovered === null ? undefined : bodies.get(hovered);
-    if (!card || !body) return;
-    const { x, y, size } = body.screen;
-    const ringed = bodyMotion(body.seed, body.status === "idle").ringed;
-    const reach = Math.max(size, 17) * (ringed ? 2 : 1.75) + 14;
+    if (!card || hovered === null) return;
+    let x: number, y: number, reach: number;
+    if (hovered === GALAXY_SUN_KEY) {
+      const sun = toScreen([0, 0, 0]);
+      ({ x, y } = sun);
+      reach = Math.max(sun.scale * 0.9, 22) + 14;
+    } else {
+      const body = bodies.get(hovered);
+      if (!body) return;
+      ({ x, y } = body.screen);
+      const ringed = bodyMotion(body.seed, body.status === "idle").ringed;
+      reach = Math.max(body.screen.size, 17) * (ringed ? 2 : 1.75) + 14;
+    }
     const onRight = x + reach + cardSize.width + 8 <= width;
     const onLeft = x - reach - cardSize.width >= 8;
     const left = onRight ? x + reach : x - reach - cardSize.width;
@@ -953,7 +1327,7 @@ export function createAgentGalaxy(
     frame = 0;
     if (lost || (document.hidden && !ticking) || width === 0 || height === 0) return;
     // Motion that nobody steers does not need every frame of the display.
-    if (!calm.matches && drag === null && settling <= 0 && now - last < FRAME_MS) {
+    if (!calm.matches && drag === null && settling <= 0 && now - last < quality.frameMs) {
       frame = requestAnimationFrame(draw);
       return;
     }
@@ -963,20 +1337,30 @@ export function createAgentGalaxy(
     if (!calm.matches) {
       time += seconds;
       orbitTime += seconds * flow * (focused === null ? 1 : 0.1);
+      driftTime += seconds * flow;
       moonTime += seconds * flow * moonFlow;
     }
     const pointing = hovered !== null && hovered !== focused && !drag?.moved ? 1 : 0;
     const quick = calm.matches ? 1 : 1 - Math.exp(-seconds * 10);
     flow += (1 - pointing - flow) * quick;
-    spotlight += (pointing - spotlight) * quick;
+    const sunPointed = hovered === GALAXY_SUN_KEY ? 1 : 0;
+    spotlight += (pointing - sunPointed - spotlight) * quick;
+    sunLook += (sunPointed - sunLook) * quick;
     moonFlow += ((hoveredMoon === null && focusedMoon === null ? 1 : 0) - moonFlow) * quick;
-    sun.now += (sun.goal - sun.now) * (calm.matches ? 1 : Math.min(seconds * 1.5, 1));
     comets = comets.filter((comet) => time - comet.startedAt < COMET_SECONDS);
     bursts = bursts.filter((burst) => time - burst.startedAt < BURST_SECONDS);
     waves = waves.filter((wave) => time - wave.startedAt < WAVE_SECONDS);
     resize();
     moveBodies(seconds);
     moveCamera(seconds);
+    frameCount += 1;
+    if (quality.enhanced && quality.bake > 0) bakeSurfaces();
+    else freeSurfaces();
+    const made = quality.enhanced ? ensureFrames() : null;
+    if (made === null) freeFrames();
+    target = made?.draw ?? null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.viewport(0, 0, canvas.width, canvas.height);
 
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
@@ -990,7 +1374,7 @@ export function createAgentGalaxy(
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     drawSpheres();
     gl.depthMask(false);
-    const set = use(resources.ring);
+    const set = use(quality.enhanced ? resources.ringHd : resources.ring);
     for (const body of bodies.values()) {
       if (!bodyMotion(body.seed, body.status === "idle").ringed) continue;
       if (body.clear < 0.5) continue;
@@ -1006,12 +1390,13 @@ export function createAgentGalaxy(
     drawBursts();
     drawComets();
     gl.depthMask(true);
+    if (made) finishFrame(made);
     moveElements(now);
     options.onFrame?.(
       [...bodies.values()].map(({ key, status, screen }) => ({ key, status, ...screen })),
     );
     if (ticking) return;
-    if (!calm.matches || settling > 0) frame = requestAnimationFrame(draw);
+    if (!calm.matches || settling > 0 || baking()) frame = requestAnimationFrame(draw);
   }
 
   /** Paints one frame at once, even while the window is hidden and has no frames of its own. */
@@ -1099,13 +1484,9 @@ export function createAgentGalaxy(
       body.leaving = false;
       if (body.status === status) continue;
       const color =
-        status === "needsYou" || status === "limited"
-          ? AMBER
-          : status === "failed"
-            ? RED
-            : status === "done"
-              ? GREEN
-              : null;
+        status === "needsYou" || status === "limited" || status === "failed" || status === "done"
+          ? statusColor(status)
+          : null;
       if (color && !calm.matches) waves.push({ key, color, startedAt: time });
       body.status = status;
     }
@@ -1192,9 +1573,16 @@ export function createAgentGalaxy(
     paint(1);
   }
 
-  function setSun(light: number) {
-    sun.goal = light;
-    paint(1);
+  function setQuality(next: GalaxyQuality) {
+    if (quality === GALAXY_QUALITY[next]) return;
+    if (quality.bake !== GALAXY_QUALITY[next].bake) freeSurfaces();
+    quality = GALAXY_QUALITY[next];
+    paint(0.3);
+  }
+
+  function setPalette(next: GalaxyPalette) {
+    palette = next;
+    paint(0.6);
   }
 
   function attach(key: string, element: GalaxyElements) {
@@ -1267,7 +1655,7 @@ export function createAgentGalaxy(
       wanted.yaw = camera.yaw + turn(Math.PI / 2 - (body.at.angle + 1.1) - camera.yaw);
     }
     if (body && news && !calm.matches) {
-      const color = body.status === "idle" ? STAR : STATUS_COLOR[body.status];
+      const color = body.status === "idle" ? palette.star : statusColor(body.status);
       waves.push({ key: body.key, color, startedAt: time });
       bursts.push({ key: body.key, startedAt: time });
       // The moons come out again, one after another.
@@ -1299,7 +1687,7 @@ export function createAgentGalaxy(
     wanted.pitch = 0.52;
     if (!calm.matches) {
       flaredAt = time;
-      waves.push({ key: null, color: AMBER, startedAt: time });
+      waves.push({ key: null, color: palette.needsYou, startedAt: time });
     }
     paint(2);
   }
@@ -1345,7 +1733,12 @@ export function createAgentGalaxy(
   stage.addEventListener(
     "pointermove",
     (event) => {
-      if (event.target === canvas) canvas.style.cursor = onSun(event) ? "pointer" : "";
+      if (event.target === canvas) {
+        const over = drag?.moved !== true && onSun(event);
+        canvas.style.cursor = over ? "pointer" : "";
+        if (over) hover(GALAXY_SUN_KEY);
+        else if (hovered === GALAXY_SUN_KEY) hover(null);
+      }
       if (drag?.id !== event.pointerId) return;
       const x = event.clientX - drag.x;
       const y = event.clientY - drag.y;
@@ -1365,6 +1758,11 @@ export function createAgentGalaxy(
     paint(0.6);
   };
   stage.addEventListener("pointerup", drop, listen);
+  stage.addEventListener(
+    "pointerleave",
+    () => void (hovered === GALAXY_SUN_KEY && hover(null)),
+    listen,
+  );
   stage.addEventListener("pointercancel", drop, listen);
   // The press that ends a drag is not a click.
   stage.addEventListener(
@@ -1400,6 +1798,8 @@ export function createAgentGalaxy(
     "webglcontextrestored",
     () => {
       lost = false;
+      frames = null;
+      surfaces.clear();
       resources = createResources(gl);
       trophyShape = null;
       setTrophies(trophies);
@@ -1433,7 +1833,8 @@ export function createAgentGalaxy(
     setMoons,
     attachMoon,
     setHaze,
-    setSun,
+    setPalette,
+    setQuality,
     setTrophies,
     attach,
     attachCard,

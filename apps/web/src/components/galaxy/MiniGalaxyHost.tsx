@@ -6,6 +6,7 @@ import type { GalaxyStatus } from "~/lib/agentGalaxy";
 
 import { homeReviewReason, type HomeThread } from "../home/homeSections.logic";
 import { useOpenThreadSections } from "../home/useHomeSections";
+import { galaxyPalette, galaxyStatusColors, useGalaxyColors } from "./galaxyPalette";
 import { setMiniGalaxyInput, useMiniGalaxyOpen, type MiniGalaxyInput } from "./miniGalaxy";
 
 const keyOf = (thread: HomeThread) =>
@@ -14,6 +15,8 @@ const keyOf = (thread: HomeThread) =>
 function MiniGalaxyFeed() {
   const gt = useGT();
   const { needsYou, working, review } = useOpenThreadSections();
+  const colors = useGalaxyColors();
+  const status = galaxyStatusColors(colors);
   const planet = (thread: HomeThread, status: GalaxyStatus) => ({
     key: keyOf(thread),
     status,
@@ -49,6 +52,15 @@ function MiniGalaxyFeed() {
     ],
     tallies,
     idleText: gt`No agent is at work`,
+    palette: galaxyPalette(colors),
+    ink: {
+      attention: status.attention,
+      working: status.working,
+      done: status.done,
+      text: colors.text,
+      muted: colors.mutedForeground,
+      canvas: colors.canvas,
+    },
   };
   const serialized = JSON.stringify(input);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the floating window is drawn outside React.

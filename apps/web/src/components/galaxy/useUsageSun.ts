@@ -1,51 +1,88 @@
-import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
-import { providersWithLimits } from "@t3tools/shared/usageLimits";
-import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { useAtomValue } from "@effect/atom-react";
+import {
+  collectLimitAccounts,
+  collectLimitPools,
+  displayLimitWindows,
+} from "@t3tools/shared/usageLimits";
+import { collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
+import { useMessages } from "gt-react";
 
-import { useNowMinute } from "~/hooks/useNowMinute";
-import { useServerConfigs } from "~/state/entities";
-import { useEnvironmentProviders } from "~/state/environments";
+import { environmentPresentations } from "~/state/presentation";
 
+import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { providerClients } from "../settings/providerDriverMeta";
+import { barColor } from "../usage/UsageLimits";
 
-export interface UsageSun {
-  readonly usedPercent: number;
+export interface SunWindow {
+  readonly id: string;
   readonly label: string;
-  readonly resetsAt: string | null;
+  readonly remainingPercent: number;
+  readonly usedPercent: number;
+  /** The soonest reset among the accounts that share the window, in ms. */
+  readonly resetsAt: number | null;
 }
 
-function busiestWindow(
-  providersByEnvironment: ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>,
-  enabledEnvironments: ReadonlyMap<EnvironmentId, unknown>,
-  now: number,
-): UsageSun | null {
-  let busiest: UsageSun | null = null;
-  for (const [environmentId, providers] of providersByEnvironment) {
-    if (!enabledEnvironments.has(environmentId)) continue;
-    for (const provider of providersWithLimits(providers)) {
-      const limits = provider.usageLimits;
-      if (limits === undefined || limitsNotice(limits) !== null) continue;
-      for (const window of limits.windows) {
-        if (window.kind !== "session" && window.kind !== "weekly") continue;
-        if (window.resetsAt !== undefined && Date.parse(window.resetsAt) <= now) continue;
-        if (busiest !== null && window.usedPercent <= busiest.usedPercent) continue;
-        const name =
-          provider.displayName ?? providerClients.get(provider.driver)?.label ?? provider.driver;
-        busiest = {
-          usedPercent: window.usedPercent,
-          label: `${name} · ${window.label}`,
-          resetsAt: window.resetsAt ?? null,
-        };
+export interface SunProvider {
+  readonly driver: string;
+  readonly name: string;
+  readonly color: string;
+  readonly windows: ReadonlyArray<SunWindow>;
+}
+
+export interface SunLimit {
+  readonly provider: SunProvider;
+  readonly window: SunWindow;
+}
+
+export interface SunUsage {
+  readonly providers: ReadonlyArray<SunProvider>;
+  /** Accounts whose limits cannot be read, already worded. */
+  readonly notices: ReadonlyArray<string>;
+  /** The limit with the least left, which the footer names. */
+  readonly tightest: SunLimit | null;
+}
+
+/** The limit with the least left; on a tie, the one that resets later. */
+export function tightestLimit(providers: ReadonlyArray<SunProvider>): SunLimit | null {
+  let tightest: SunLimit | null = null;
+  for (const provider of providers) {
+    for (const window of provider.windows) {
+      const before = tightest?.window;
+      if (
+        before === undefined ||
+        window.remainingPercent < before.remainingPercent ||
+        (window.remainingPercent === before.remainingPercent &&
+          (window.resetsAt ?? Infinity) > (before.resetsAt ?? Infinity))
+      ) {
+        tightest = { provider, window };
       }
     }
   }
-  return busiest;
+  return tightest;
 }
 
-/** The fullest session or weekly limit window among enabled environments, or null when none is known. */
-export function useUsageSun(): UsageSun | null {
-  const providersByEnvironment = useEnvironmentProviders();
-  const enabledEnvironments = useServerConfigs();
-  const now = Date.parse(`${useNowMinute()}:00Z`);
-  return busiestWindow(providersByEnvironment, enabledEnvironments, now);
+/** The same limits the Usage page shows, pooled by provider across environments. */
+export function useUsageSun(now: number): SunUsage {
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const m = useMessages();
+  const providers = collectLimitPools(collectLimitAccounts(presentations), now).map(
+    (pool): SunProvider => ({
+      driver: pool.driver,
+      name: providerClients.get(pool.driver)?.label ?? String(pool.driver),
+      color: normalizeProviderAccentColor(pool.accounts[0]?.accentColor) ?? barColor(pool.driver),
+      windows: displayLimitWindows(pool).map((window) => ({
+        id: window.id,
+        label: window.label,
+        remainingPercent: window.remainingPercent,
+        usedPercent: window.usedPercent,
+        resetsAt:
+          window.resets.length === 0 ? null : Math.min(...window.resets.map(({ at }) => at)),
+      })),
+    }),
+  );
+  return {
+    providers,
+    notices: collectLimitNotices(presentations, m),
+    tightest: tightestLimit(providers),
+  };
 }

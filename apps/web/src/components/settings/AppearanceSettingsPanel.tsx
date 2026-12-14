@@ -35,6 +35,7 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { GalaxyQualitySettingsRow } from "./GalaxyQualitySettingsRow";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
@@ -372,6 +373,7 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+        <GalaxyQualitySettingsRow />
         <AdvancedSettings
           targetIds={[
             searchableSetting("panel-animations").id,
