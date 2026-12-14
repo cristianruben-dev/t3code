@@ -7,6 +7,7 @@ import {
   ImageIcon,
   MessageSquarePlusIcon,
   PencilIcon,
+  PlayIcon,
   TextIcon,
   XIcon,
 } from "lucide-react";
@@ -41,6 +42,7 @@ import { registerThreadOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { cn } from "~/lib/utils";
 
 interface ExpandedImageDialogProps {
   preview: ExpandedImagePreview;
@@ -80,6 +82,9 @@ function AttachPreviewFileButton(props: {
     </SharedTooltipTrigger>
   );
 }
+
+// The gallery strip's thumbnails, gap and padding.
+const THUMBNAIL_STRIP_HEIGHT = 68;
 
 const EXPANDED_MEDIA_STATE_CLASS_NAME =
   "flex aspect-auto h-48 min-h-0 w-[min(var(--media-width),32rem)] flex-col items-center justify-center gap-3 rounded-lg border border-border/70 bg-black p-6 text-center text-sm text-white shadow-2xl";
@@ -137,6 +142,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [accessibilityDetailsSrc, setAccessibilityDetailsSrc] = useState<string | null>(null);
   const zoomableImageRef = useRef<ZoomableImageHandle>(null);
+  const [zoomControlsSlot, setZoomControlsSlot] = useState<HTMLSpanElement | null>(null);
   // Drawing happens in place over the current image, so the preview around it never moves.
   const [editing, setEditing] = useState(false);
   const [editStatus, setEditStatus] = useState<ImageAnnotationStatus>({
@@ -213,13 +219,14 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     if (!editStatus.saving) exitEdit();
   };
 
-  const navigateImage = (direction: -1 | 1) => {
+  const showImage = (target: number) => {
     if (editing) {
       if (editStatus.dirty) return;
       exitEdit();
     }
-    setImageOffset((current) => current + direction);
+    setImageOffset((current) => current + target - index);
   };
+  const navigateImage = (direction: -1 | 1) => showImage(index + direction);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || isContextMenuOpen() || event.target instanceof HTMLVideoElement)
@@ -360,6 +367,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 src={item.src}
                 name={item.name}
                 mimeType={itemMimeType(item)}
+                controlsContainer={zoomControlsSlot}
+                reservedHeight={imageCount > 1 ? THUMBNAIL_STRIP_HEIGHT : 0}
                 onError={() => setFailedImageSrc(item.src)}
                 overlay={
                   editTarget ? (
@@ -381,6 +390,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 {item.name}
                 {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
               </span>
+              <span ref={setZoomControlsSlot} className="contents" />
               {accessibilityDetails && item.source ? (
                 <SharedTooltipTrigger
                   render={
@@ -441,6 +451,58 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 </div>
               )}
             </div>
+            {imageCount > 1 ? (
+              <div
+                role="group"
+                aria-label={gt`All media`}
+                className="mt-3 flex max-w-[var(--media-width)] gap-2 overflow-x-auto p-1 [scrollbar-width:none]"
+              >
+                {preview.images.map((thumb, thumbIndex) => {
+                  const thumbSrc = editedImages[thumbIndex]?.src ?? thumb.src;
+                  const current = thumbIndex === index;
+                  return (
+                    <button
+                      // oxlint-disable-next-line react/no-array-index-key -- the gallery is fixed while open and items can share a src
+                      key={thumbIndex}
+                      type="button"
+                      ref={
+                        current
+                          ? (node) => node?.scrollIntoView({ block: "nearest", inline: "center" })
+                          : undefined
+                      }
+                      aria-label={gt`Show ${{ name: thumb.name }}`}
+                      aria-current={current ? "true" : undefined}
+                      disabled={editing && editStatus.dirty}
+                      onClick={() => showImage(thumbIndex)}
+                      className={cn(
+                        "relative h-12 w-16 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-white/5 outline-solid transition-[opacity,outline-color,translate] duration-150 ease-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:cursor-default motion-reduce:transition-none",
+                        current
+                          ? "-translate-y-0.5 opacity-100 outline-2 -outline-offset-2 outline-white/85"
+                          : "opacity-45 outline-1 -outline-offset-1 outline-white/15 hover:opacity-80",
+                      )}
+                    >
+                      {thumb.type === "video" || thumbSrc === null ? (
+                        <span className="flex size-full items-center justify-center text-white/70">
+                          {thumb.type === "video" ? (
+                            <PlayIcon className="size-4" aria-hidden="true" />
+                          ) : (
+                            <ImageIcon className="size-4" aria-hidden="true" />
+                          )}
+                        </span>
+                      ) : (
+                        <img
+                          src={thumbSrc}
+                          alt=""
+                          draggable={false}
+                          loading="lazy"
+                          className="size-full object-cover"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         </MediaActions>
         {preview.images.length > 1 && (

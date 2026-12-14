@@ -8,7 +8,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
+import { Maximize2Icon, Minimize2Icon, MinusIcon, PlusIcon } from "lucide-react";
 
 import {
   onWindowControlsOverlayGeometryChange,
@@ -17,6 +18,8 @@ import {
 
 import { cn } from "~/lib/utils";
 import { AttachmentImage } from "../media/AttachmentImage";
+import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const MAX_ZOOM = 8;
 
@@ -51,12 +54,39 @@ export interface ZoomableImageHandle {
   pan: (key: string) => boolean;
 }
 
+function ZoomControlButton(props: {
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly onClick: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          type="button"
+          aria-label={props.label}
+          disabled={props.disabled}
+          onClick={props.onClick}
+          size="icon-micro"
+          variant="overlay"
+        />
+      }
+      label={props.label}
+    >
+      {props.children}
+    </SharedTooltipTrigger>
+  );
+}
+
 export function ZoomableImage({
   src,
   name,
   mimeType,
   onError,
   overlay,
+  controlsContainer,
+  reservedHeight = 0,
   ref,
 }: {
   src: string;
@@ -65,6 +95,10 @@ export function ZoomableImage({
   onError: () => void;
   /** Covers the image at its fitted size; zoom and pan are off while it is shown. */
   overlay?: ReactNode;
+  /** Where the zoom buttons render; the image keeps owning the zoom they change. */
+  controlsContainer?: HTMLElement | null | undefined;
+  /** Room kept free below the image, such as a gallery strip. */
+  reservedHeight?: number | undefined;
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const gt = useGT();
@@ -90,7 +124,7 @@ export function ZoomableImage({
   const [dragging, setDragging] = useState(false);
   // In short windows, move the image down to make room for the toolbar without shrinking it as much.
   const toolbarSpace = overlay && viewerSize.width < 768 ? 128 : 0;
-  const availableHeight = viewerSize.height - 160 - toolbarSpace;
+  const availableHeight = viewerSize.height - 160 - toolbarSpace - reservedHeight;
   const toolbarOffset = Math.min(toolbarSpace, Math.max(0, 100 - availableHeight));
   const fittedHeight = Math.min(viewerSize.height * 0.86, availableHeight + toolbarOffset);
   const maxHeight = Math.max(1, fittedHeight);
@@ -100,6 +134,8 @@ export function ZoomableImage({
     (viewerSize.width * 0.92 - (viewerSize.width >= 640 ? 96 : 0)) / (naturalSize.width || 1),
     maxHeight / (naturalSize.height || 1),
   );
+  // Zoom 1 is the fitted size; this one shows the image's own pixels.
+  const actualSizeZoom = fit < 1 ? Math.min(MAX_ZOOM, 1 / fit) : 1;
   const width = naturalSize.width * fit * zoom;
   const height = naturalSize.height * fit * zoom;
 
@@ -177,8 +213,56 @@ export function ZoomableImage({
     };
   };
 
+  const controls =
+    controlsContainer && naturalSize.width && !overlay
+      ? createPortal(
+          <span
+            role="group"
+            aria-label={gt`Zoom`}
+            className="ms-1 flex items-center gap-0.5 border-s border-white/10 ps-1"
+          >
+            <ZoomControlButton
+              label={gt`Zoom out`}
+              disabled={zoom <= 1}
+              onClick={() => changeZoom(zoom / 1.5)}
+            >
+              <MinusIcon className="size-3" aria-hidden="true" />
+            </ZoomControlButton>
+            <span className="min-w-10 text-center tabular-nums">
+              {Math.round(fit * zoom * 100)}%
+            </span>
+            <ZoomControlButton
+              label={gt`Zoom in`}
+              disabled={zoom >= MAX_ZOOM}
+              onClick={() => changeZoom(zoom * 1.5)}
+            >
+              <PlusIcon className="size-3" aria-hidden="true" />
+            </ZoomControlButton>
+            {zoom > 1 ? (
+              <ZoomControlButton
+                label={gt`Fit to window`}
+                disabled={false}
+                onClick={() => changeZoom(1)}
+              >
+                <Minimize2Icon className="size-3" aria-hidden="true" />
+              </ZoomControlButton>
+            ) : (
+              <ZoomControlButton
+                label={gt`Actual size`}
+                disabled={actualSizeZoom <= 1}
+                onClick={() => changeZoom(actualSizeZoom)}
+              >
+                <Maximize2Icon className="size-3" aria-hidden="true" />
+              </ZoomControlButton>
+            )}
+          </span>,
+          controlsContainer,
+        )
+      : null;
+
   return (
     <div className={cn("min-w-0", overlay && "relative")} style={{ marginTop: toolbarOffset }}>
+      {controls}
       <div
         ref={attachViewport}
         role="region"
