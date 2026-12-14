@@ -616,6 +616,64 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     var(--app-scrollbar-width) 100%;
 }
 
+/* Plain scrollers fade only the edges they can still scroll toward. The scroll itself drives
+   the fade sizes, so there is no listener; without overflow the timeline is inactive and
+   nothing fades. */
+@property --edge-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --edge-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes edge-fade-top {
+  from {
+    --edge-fade-top: 0px;
+  }
+  to {
+    --edge-fade-top: var(--fade-size);
+  }
+}
+
+@keyframes edge-fade-bottom {
+  from {
+    --edge-fade-bottom: var(--fade-size);
+  }
+  to {
+    --edge-fade-bottom: 0px;
+  }
+}
+
+@utility edge-scroll-fade {
+  --fade-size: 1.5rem;
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent,
+      black var(--edge-fade-top),
+      black calc(100% - var(--edge-fade-bottom)),
+      transparent
+    ),
+    linear-gradient(black, black);
+  mask-position: left, right;
+  mask-repeat: no-repeat;
+  mask-size:
+    calc(100% - var(--app-scrollbar-width)) 100%,
+    var(--app-scrollbar-width) 100%;
+  animation:
+    edge-fade-top linear both,
+    edge-fade-bottom linear both;
+  animation-timeline: scroll(self block), scroll(self block);
+  animation-range:
+    0 var(--fade-size),
+    calc(100% - var(--fade-size)) 100%;
+}
+
 /* Stage-channel art needs a mask and pseudo-element gradient, so keep the
    behavior composable without tying it to the global components layer. */
 @utility sidebar-stage-backdrop {

@@ -681,7 +681,7 @@ export function IssueDetailPanel({
           }
         }}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto",
+          "edge-scroll-fade min-h-0 flex-1 overflow-y-auto",
           // Room for the floating composer, so the last comment can scroll clear of it.
           detail.capabilities.comment && "pb-32",
         )}

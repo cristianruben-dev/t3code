@@ -199,7 +199,7 @@ export function LinkedThread(props: {
       )}
       {projection === null ? (
         <>
-          <div className="chat-composer-lane min-h-0 flex-1 overflow-y-auto py-3">
+          <div className="chat-composer-lane edge-scroll-fade min-h-0 flex-1 overflow-y-auto py-3">
             <div className="chat-content-lane">
               {failure === null ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">

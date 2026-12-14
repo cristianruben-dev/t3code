@@ -540,7 +540,7 @@ export function UsagePage() {
           <AppRouteModalClose />
         </header>
 
-        <ScrollArea className="min-h-0 flex-1" observeContent>
+        <ScrollArea className="min-h-0 flex-1" observeContent scrollFade>
           <WorkspacePageContainer width="full" className="sm:px-8">
             {accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />

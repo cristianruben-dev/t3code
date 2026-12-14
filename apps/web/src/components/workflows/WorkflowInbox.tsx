@@ -1726,6 +1726,7 @@ function InboxPreview({
         <ScrollArea
           className="min-h-0 flex-1"
           focusRing={false}
+          scrollFade
           inert={viewer !== null || runDetail !== null}
         >
           <div className="max-w-[72ch] px-4 py-3">
@@ -1956,7 +1957,7 @@ function RunLayer({
         role="region"
         tabIndex={-1}
         aria-label={gt`The run`}
-        className="@container/feed min-h-0 flex-1 overflow-y-auto outline-none"
+        className="@container/feed edge-scroll-fade min-h-0 flex-1 overflow-y-auto outline-none"
       >
         {children}
       </div>
@@ -2035,7 +2036,7 @@ function LinkedViewer({
         role="region"
         tabIndex={-1}
         aria-label={gt`Linked item`}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
+        className="edge-scroll-fade flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
       >
         {"thread" in tab && runProblem === null ? (
           <WorkflowThreadPane
