@@ -91,6 +91,27 @@ export function galaxyLayout(input: { readonly counts: readonly number[]; readon
   };
 }
 
+/**
+ * Where each planet sits on its orbit, in radians after the orbit's own turn (base). A planet
+ * already in the sky (with an angle) keeps where it is, and the others space evenly from the first
+ * of those, so a planet that joins or changes orbit moves in or out, not round the sun.
+ */
+export function orbitSlots(input: {
+  readonly base: number;
+  /** From -1 to 1: how far each one strays from an even spacing. */
+  readonly jitters: readonly number[];
+  /** Null for a planet that is not in the sky yet. */
+  readonly angles: readonly (number | null)[];
+}) {
+  const count = input.jitters.length;
+  const even = input.jitters.map((jitter, index) => ((index + jitter * 0.3) / count) * Math.PI * 2);
+  const first = input.angles.findIndex((angle) => angle !== null);
+  const angle = input.angles[first] ?? null;
+  const shift = angle === null ? 0 : angle - input.base - even[first]!;
+  const turned = Math.atan2(Math.sin(shift), Math.cos(shift));
+  return even.map((slot) => slot + turned);
+}
+
 export type LabelSide = "below" | "above" | "left" | "right";
 
 export interface LabelBox {

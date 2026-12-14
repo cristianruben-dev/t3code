@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { galaxyLayout } from "./agentGalaxy.logic";
+import { galaxyLayout, orbitSlots } from "./agentGalaxy.logic";
 
 const planetOrbits = (layout: ReturnType<typeof galaxyLayout>) =>
   layout.orbits.filter((orbit) => !orbit.belt);
@@ -56,5 +56,30 @@ describe("galaxyLayout", () => {
     expect(belt).toMatchObject({ belt: true, count: 5, radius: layout.belt });
     expect(belt.radius).toBeGreaterThan(planetOrbits(layout).at(-1)!.radius);
     expect(layout.reach).toBeGreaterThan(belt.radius);
+  });
+});
+
+describe("orbitSlots", () => {
+  const TURN = Math.PI * 2;
+  const same = (a: number, b: number) =>
+    expect(Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))).toBeLessThan(1e-9);
+
+  it("keeps a planet where it is when it moves to another orbit", () => {
+    const [slot] = orbitSlots({ base: 5, jitters: [0], angles: [2] });
+    same(5 + slot!, 2);
+  });
+
+  it("spaces the others evenly from the first planet already there", () => {
+    const slots = orbitSlots({ base: 1, jitters: [0, 0, 0], angles: [null, 4, 0.3] });
+    same(1 + slots[1]!, 4);
+    same(slots[2]! - slots[1]!, TURN / 3);
+    same(slots[1]! - slots[0]!, TURN / 3);
+  });
+
+  it("lays out a new orbit from its start", () => {
+    expect(orbitSlots({ base: 1, jitters: [0, 0.5], angles: [null, null] })).toEqual([
+      0,
+      ((1 + 0.15) / 2) * TURN,
+    ]);
   });
 });

@@ -2,6 +2,7 @@ import { observeResize } from "./observeResize";
 import {
   bodyMotion,
   galaxyLayout,
+  orbitSlots,
   hashKey,
   labelSpot,
   placeLabels,
@@ -439,6 +440,8 @@ export function createAgentGalaxy(
     seconds: number;
     /** How far it pulls back halfway, as a share of its distance. */
     rise: number;
+    /** From 0 at the start to 1 on arrival, eased. */
+    eased: number;
   } | null = null;
   let palette = DEFAULT_PALETTE;
   let quality = ORIGINAL;
@@ -517,6 +520,7 @@ export function createAgentGalaxy(
     if (flight) {
       const progress = clamp((time - flight.startedAt) / flight.seconds, 0, 1);
       const eased = progress ** 3 * (progress * (progress * 6 - 15) + 10);
+      flight.eased = eased;
       const { from } = flight;
       camera.yaw = from.yaw + (wanted.yaw - from.yaw) * eased;
       camera.pitch = from.pitch + (pitch - from.pitch) * eased;
@@ -1445,7 +1449,14 @@ export function createAgentGalaxy(
     sunLook += (sunPointed - sunLook) * quick;
     const filming = focused !== null && bodies.has(focused) ? 1 : 0;
     if (filming) filmed = focused;
-    cine += (filming - cine) * (calm.matches ? 1 : 1 - Math.exp(-seconds * 1.8));
+    let next = cine + (filming - cine) * (calm.matches ? 1 : 1 - Math.exp(-seconds * 1.8));
+    // On the way to a planet the blur comes with the camera, and on the way back it leaves with it.
+    if (flight?.rise === 0) {
+      next = filming
+        ? Math.min(next, Math.max(cine, flight.eased))
+        : Math.max(next, Math.min(cine, 1 - flight.eased));
+    }
+    cine = next;
     moonFlow += ((hoveredMoon === null && focusedMoon === null ? 1 : 0) - moonFlow) * quick;
     comets = comets.filter((comet) => time - comet.startedAt < COMET_SECONDS);
     bursts = bursts.filter((burst) => time - burst.startedAt < BURST_SECONDS);
@@ -1530,10 +1541,18 @@ export function createAgentGalaxy(
     const queues = members.map((list) => [...list]);
     layout.orbits.forEach((orbit, index) => {
       const queue = orbit.belt ? idle : queues[orbit.group]!;
-      queue.splice(0, orbit.count).forEach((body, position) => {
-        const jitter = orbit.belt ? bodyMotion(body.seed, true).jitter : 0;
+      const members = queue.splice(0, orbit.count);
+      const jitters = members.map((body) => (orbit.belt ? bodyMotion(body.seed, true).jitter : 0));
+      const slots = orbitSlots({
+        base: orbit.phase + orbitTime * orbit.speed,
+        jitters,
+        // The belt's rocks keep their even spacing.
+        angles: members.map((body) => (orbit.belt || body.at.radius === 0 ? null : body.at.angle)),
+      });
+      members.forEach((body, position) => {
+        const jitter = jitters[position]!;
         body.orbit = index;
-        body.slot = ((position + jitter * 0.3) / orbit.count) * Math.PI * 2;
+        body.slot = slots[position]!;
         body.radius = orbit.radius + jitter * 0.9;
         body.size = orbit.belt
           ? layout.size * 0.2 + 0.06
@@ -1749,6 +1768,7 @@ export function createAgentGalaxy(
         startedAt: time,
         seconds: news && focused !== null ? 2 : 1.7,
         rise: news && focused !== null ? 1.1 : 0,
+        eased: 0,
       };
     }
     focused = body ? key : null;
