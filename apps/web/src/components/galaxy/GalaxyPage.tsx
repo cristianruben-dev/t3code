@@ -90,8 +90,8 @@ import { useUsageSun, type SunUsage, type SunWindow } from "./useUsageSun";
 const MAX_IDLE = 48;
 /** As many as the canvas draws around one planet. */
 const MAX_MOONS = 8;
-// The page header floats over the sky.
-const INSETS = { top: 52, bottom: 56 };
+// The page header floats over the sky, and the planet's card (left-4, w-80) beside it.
+const INSETS = { top: 52, bottom: 56, left: 336 };
 const SHOW_IDLE_KEY = "t3code.galaxyShowsIdle";
 
 interface Planet {

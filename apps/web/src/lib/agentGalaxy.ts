@@ -194,6 +194,17 @@ const LABEL_RANK: Record<GalaxyStatus, number> = {
 const WAVE_SECONDS = 3;
 const BURST_SECONDS = 1.1;
 const DIVE_MS = 460;
+/**
+ * How far round from the sun the camera looks at a planet in focus, in radians: past a quarter
+ * turn, so the shot holds its day, its night with the cities, the lit edge, and the sun behind.
+ */
+const THREE_QUARTERS = 2.5;
+/** How fast a planet in focus turns and its clouds drift: a film's slow motion. */
+const SLOW_MOTION = 0.3;
+/** Halvings of the blurred scene behind a planet in focus. */
+const SOFT_LEVELS = 4;
+/** The planet in focus and its first moons, which stay sharp while the rest blurs. */
+const FOCUS_CIRCLES = 6;
 const LENS = 2.75;
 /** What a galaxy draws before anyone picks a quality: the original renderer. */
 const ORIGINAL: GalaxyQualityProfile = { ...GALAXY_QUALITY.saver, pixelRatio: 1.5, frameMs: 30 };
@@ -228,6 +239,13 @@ const onCircle = (radius: number, angle: number, lean: number): Vec => {
 const turn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
+interface FrameLevel {
+  buffer: WebGLFramebuffer;
+  image: WebGLTexture;
+  width: number;
+  height: number;
+}
+
 interface Frames {
   readonly width: number;
   readonly height: number;
@@ -236,12 +254,9 @@ interface Frames {
   draw: WebGLFramebuffer;
   readonly scene: WebGLFramebuffer;
   readonly sceneImage: WebGLTexture;
-  readonly levels: Array<{
-    buffer: WebGLFramebuffer;
-    image: WebGLTexture;
-    width: number;
-    height: number;
-  }>;
+  readonly levels: FrameLevel[];
+  /** The halvings the scene blurs through behind a planet in focus. */
+  readonly soft: FrameLevel[];
   readonly buffers: WebGLFramebuffer[];
   readonly stores: WebGLRenderbuffer[];
   readonly textures: WebGLTexture[];
@@ -374,7 +389,8 @@ export function createAgentGalaxy(
   canvas: HTMLCanvasElement,
   options: {
     startAt?: number;
-    insets?: { top: number; bottom: number };
+    /** Room for the controls over the sky; `left` is the card beside a planet in focus. */
+    insets?: { top: number; bottom: number; left?: number };
     /** Runs right after each paint, while the canvas still holds it. */
     onFrame?: (planets: readonly GalaxyPlace[]) => void;
   } = {},
@@ -400,7 +416,7 @@ export function createAgentGalaxy(
   let labelsAt = 0;
   let width = 0;
   /** Room for the controls over the sky. */
-  const insets = { top: 0, bottom: 0, ...options.insets };
+  const insets = { top: 0, bottom: 0, left: 0, ...options.insets };
   let height = 0;
   let focused: string | null = null;
   let hovered: string | null = null;
@@ -412,6 +428,18 @@ export function createAgentGalaxy(
   let spotlight = 0;
   /** Rises to 1 while the user points at the sun. */
   let sunLook = 0;
+  /** Rises to 1 while a planet is in focus: the rest blurs and time slows around it. */
+  let cine = 0;
+  /** The planet the camera films, kept while the blur fades after it. */
+  let filmed: string | null = null;
+  /** The camera's way to a planet, or back from one, at its own pace. */
+  let flight: {
+    from: { yaw: number; pitch: number; distance: number; target: Vec };
+    startedAt: number;
+    seconds: number;
+    /** How far it pulls back halfway, as a share of its distance. */
+    rise: number;
+  } | null = null;
   let palette = DEFAULT_PALETTE;
   let quality = ORIGINAL;
   const statusColor = (status: GalaxyStatus): Rgb => palette[status];
@@ -466,7 +494,8 @@ export function createAgentGalaxy(
     const body = focused === null ? undefined : bodies.get(focused);
     const moon = body?.moons.find((option) => option.key === focusedMoon);
     if (drag === null && !calm.matches && !body) wanted.yaw += seconds * 0.012 * flow;
-    const pitch = body ? Math.min(wanted.pitch, 0.3) : wanted.pitch;
+    // Low over the orbits, as a film shows a planet.
+    const pitch = body ? Math.min(wanted.pitch, 0.22) : wanted.pitch;
     // Far enough for the whole system, whichever side of the window is the tight one.
     const reach = layout.reach;
     const fit = Math.max(
@@ -474,14 +503,34 @@ export function createAgentGalaxy(
       (reach * LENS * height) / Math.max(width, 1) / 0.86,
       16,
     );
-    const near = moon ? Math.max(moon.size, 0.06) : body ? Math.max(body.at.size, 0.4) : 0;
+    const near = moon ? Math.max(moon.size, 0.06) : body ? Math.max(body.at.size, 0.3) : 0;
     const distance = body ? near * (diving ? 1.3 : 8.4) : fit * wanted.zoom;
-    const target: Vec = moon?.position ?? body?.position ?? [0, -reach * 0.07, 0];
+    // A planet in focus sits right of the middle, clear of the card on the left.
+    const aside = body && !diving ? Math.min(insets.left, width * 0.4) / 2 : 0;
+    const target = add(
+      moon?.position ?? body?.position ?? [0, -reach * 0.07, 0],
+      right,
+      (-aside * 2 * distance) / (LENS * Math.max(height, 1)),
+    );
     if (camera.distance === 0) camera.distance = calm.matches ? distance : distance * 1.6;
-    camera.yaw += (wanted.yaw - camera.yaw) * Math.min(ease * 1.6, 1);
-    camera.pitch += (pitch - camera.pitch) * ease;
-    camera.distance += (distance - camera.distance) * ease;
-    camera.target = add(camera.target, add(target, camera.target, -1), ease);
+    if (flight && (diving || drag?.moved)) flight = null;
+    if (flight) {
+      const progress = clamp((time - flight.startedAt) / flight.seconds, 0, 1);
+      const eased = progress ** 3 * (progress * (progress * 6 - 15) + 10);
+      const { from } = flight;
+      camera.yaw = from.yaw + (wanted.yaw - from.yaw) * eased;
+      camera.pitch = from.pitch + (pitch - from.pitch) * eased;
+      // Through the distance at an even pace, and up and over when it goes from planet to planet.
+      const hop = 1 + flight.rise * Math.sin(Math.PI * eased);
+      camera.distance = from.distance * (distance / from.distance) ** eased * hop;
+      camera.target = add(from.target, add(target, from.target, -1), eased);
+      if (progress >= 1) flight = null;
+    } else {
+      camera.yaw += (wanted.yaw - camera.yaw) * Math.min(ease * 1.6, 1);
+      camera.pitch += (pitch - camera.pitch) * ease;
+      camera.distance += (distance - camera.distance) * ease;
+      camera.target = add(camera.target, add(target, camera.target, -1), ease);
+    }
     const level = Math.cos(camera.pitch);
     const out: Vec = [
       level * Math.sin(camera.yaw),
@@ -716,6 +765,7 @@ export function createAgentGalaxy(
       scene: gl.createFramebuffer(),
       sceneImage: texture(w, h),
       levels: [],
+      soft: [],
       buffers: [],
       stores: [],
       textures: [],
@@ -756,19 +806,23 @@ export function createAgentGalaxy(
       made.buffers.shift();
       made.draw = made.scene;
     }
-    let lw = w;
-    let lh = h;
-    for (let i = 0; i < levels; i += 1) {
-      lw = Math.max(1, Math.ceil(lw / 2));
-      lh = Math.max(1, Math.ceil(lh / 2));
-      const image = texture(lw, lh);
-      const buffer = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
-      made.levels.push({ buffer, image, width: lw, height: lh });
-      made.buffers.push(buffer);
-      made.textures.push(image);
-    }
+    const halve = (into: FrameLevel[], count: number) => {
+      let lw = w;
+      let lh = h;
+      for (let i = 0; i < count; i += 1) {
+        lw = Math.max(1, Math.ceil(lw / 2));
+        lh = Math.max(1, Math.ceil(lh / 2));
+        const image = texture(lw, lh);
+        const buffer = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
+        into.push({ buffer, image, width: lw, height: lh });
+        made.buffers.push(buffer);
+        made.textures.push(image);
+      }
+    };
+    halve(made.levels, levels);
+    halve(made.soft, SOFT_LEVELS);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindRenderbuffer(gl.RENDERBUFFER, null);
     frames = made;
@@ -780,7 +834,31 @@ export function createAgentGalaxy(
     gl.bindTexture(gl.TEXTURE_2D, image);
   }
 
-  /** Blooms what shines past white and rolls it into the canvas. */
+  /**
+   * What stays sharp around the planet in focus: a circle on it, with its rings, and one on each
+   * moon, in canvas pixels (middle, sharp radius, blurred radius). The rest of the frame blurs like
+   * a photo's background. Null while nothing is in focus.
+   */
+  function focusArea(scale: number) {
+    const body = filmed === null ? undefined : bodies.get(filmed);
+    if (!body || cine < 0.01) return null;
+    const { ringed } = bodyMotion(body.seed, body.status === "idle");
+    const circles = new Float32Array(FOCUS_CIRCLES * 4);
+    const sharpen = (index: number, x: number, y: number, radius: number, fade: number) => {
+      const inner = Math.max(radius, 6) * scale;
+      circles.set([x * scale, height * scale - y * scale, inner, inner + fade * scale], index * 4);
+    };
+    const { x, y, size } = body.screen;
+    sharpen(0, x, y, size * (ringed ? 2 : 1.08), size * 0.3 + 12);
+    body.moons.slice(0, FOCUS_CIRCLES - 1).forEach((moon, index) => {
+      const spot = toScreen(moon.position);
+      const radius = moon.size * spot.scale;
+      sharpen(index + 1, spot.x, spot.y, radius * 1.2, radius + 8);
+    });
+    return { circles, amount: cine };
+  }
+
+  /** Blooms what shines past white, blurs what is out of focus, and rolls it into the canvas. */
   function finishFrame(made: Frames) {
     const { width: w, height: h } = made;
     gl.disable(gl.DEPTH_TEST);
@@ -793,7 +871,7 @@ export function createAgentGalaxy(
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
     }
     gl.bindVertexArray(resources.full.vertices);
-    const pass = (program: Program, from: WebGLTexture, to: Frames["levels"][number]) => {
+    const pass = (program: Program, from: WebGLTexture, to: FrameLevel) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, to.buffer);
       gl.viewport(0, 0, to.width, to.height);
       const set = use(program);
@@ -818,15 +896,33 @@ export function createAgentGalaxy(
       }
       gl.disable(gl.BLEND);
     }
+    const focus = focusArea(w / Math.max(width, 1));
+    const { soft } = made;
+    if (focus !== null) {
+      pass(resources.blurDown, made.sceneImage, soft[0]!);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      for (let i = 1; i < soft.length; i += 1) {
+        pass(resources.blurDown, soft[i - 1]!.image, soft[i]!);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      for (let i = soft.length - 2; i >= 0; i -= 1) {
+        pass(resources.blurUp, soft[i + 1]!.image, soft[i]!);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
     const set = use(resources.compose);
     bindImage(0, made.sceneImage);
     bindImage(1, levels[0]?.image ?? made.sceneImage);
+    bindImage(3, focus === null ? made.sceneImage : soft[0]!.image);
     set.int("uScene", 0);
     set.int("uBloom", 1);
+    set.int("uSoft", 3);
     set.vec2("uSize", w, h);
     set.float("uGlow", levels.length > 0 ? 0.55 : 0);
+    set.vec4s("uFocus", focus?.circles ?? new Float32Array(FOCUS_CIRCLES * 4));
+    set.float("uDof", focus?.amount ?? 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
   }
@@ -1327,7 +1423,8 @@ export function createAgentGalaxy(
     frame = 0;
     if (lost || (document.hidden && !ticking) || width === 0 || height === 0) return;
     // Motion that nobody steers does not need every frame of the display.
-    if (!calm.matches && drag === null && settling <= 0 && now - last < quality.frameMs) {
+    const steered = drag !== null || flight !== null;
+    if (!calm.matches && !steered && settling <= 0 && now - last < quality.frameMs) {
       frame = requestAnimationFrame(draw);
       return;
     }
@@ -1337,7 +1434,7 @@ export function createAgentGalaxy(
     if (!calm.matches) {
       time += seconds;
       orbitTime += seconds * flow * (focused === null ? 1 : 0.1);
-      driftTime += seconds * flow;
+      driftTime += seconds * flow * (1 - (1 - SLOW_MOTION) * cine);
       moonTime += seconds * flow * moonFlow;
     }
     const pointing = hovered !== null && hovered !== focused && !drag?.moved ? 1 : 0;
@@ -1346,6 +1443,9 @@ export function createAgentGalaxy(
     const sunPointed = hovered === GALAXY_SUN_KEY ? 1 : 0;
     spotlight += (pointing - sunPointed - spotlight) * quick;
     sunLook += (sunPointed - sunLook) * quick;
+    const filming = focused !== null && bodies.has(focused) ? 1 : 0;
+    if (filming) filmed = focused;
+    cine += (filming - cine) * (calm.matches ? 1 : 1 - Math.exp(-seconds * 1.8));
     moonFlow += ((hoveredMoon === null && focusedMoon === null ? 1 : 0) - moonFlow) * quick;
     comets = comets.filter((comet) => time - comet.startedAt < COMET_SECONDS);
     bursts = bursts.filter((burst) => time - burst.startedAt < BURST_SECONDS);
@@ -1638,6 +1738,19 @@ export function createAgentGalaxy(
     const news = body !== undefined && focused !== key;
     const moon = body?.moons.find((option) => option.key === moonKey);
     const left = !news && focusedMoon !== null && !moon;
+    // The flight starts from wherever the camera is: overview, another planet, or mid-flight.
+    if (
+      (news || (body === undefined && focused !== null)) &&
+      !calm.matches &&
+      camera.distance > 0
+    ) {
+      flight = {
+        from: { ...camera, target: camera.target },
+        startedAt: time,
+        seconds: news && focused !== null ? 2 : 1.7,
+        rise: news && focused !== null ? 1.1 : 0,
+      };
+    }
     focused = body ? key : null;
     focusedMoon = moon ? moonKey : null;
     diving = false;
@@ -1651,8 +1764,13 @@ export function createAgentGalaxy(
       return;
     }
     if (body && !left) {
-      // From a side that the sun lights, the short way round.
-      wanted.yaw = camera.yaw + turn(Math.PI / 2 - (body.at.angle + 1.1) - camera.yaw);
+      // Three quarters round from the sun: its day, its night and the lit edge between them,
+      // from whichever side is the short way round.
+      const sun = Math.atan2(-body.position[0], -body.position[2]);
+      const sides = [sun + THREE_QUARTERS, sun - THREE_QUARTERS].map((side) =>
+        turn(side - camera.yaw),
+      );
+      wanted.yaw = camera.yaw + sides.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
     }
     if (body && news && !calm.matches) {
       const color = body.status === "idle" ? palette.star : statusColor(body.status);
@@ -1661,13 +1779,14 @@ export function createAgentGalaxy(
       // The moons come out again, one after another.
       body.moons.forEach((moon, index) => (moon.grown = -0.45 - index * 0.12));
     }
-    paint(2);
+    paint((flight?.seconds ?? 0) + 2);
   }
 
   /** Into the planet the user looks at; resolves when the screen is full of it. */
   function dive() {
     if (focused === null || calm.matches) return Promise.resolve();
     diving = true;
+    flight = null;
     paint(1);
     return new Promise<void>((resolve) => setTimeout(resolve, DIVE_MS));
   }

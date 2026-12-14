@@ -371,13 +371,24 @@ vec3 c=texture(uSrc,uv+vec2(-t.x*2.,0.)).rgb+texture(uSrc,uv+vec2(t.x*2.,0.)).rg
 c+=(texture(uSrc,uv+vec2(-t.x,t.y)).rgb+texture(uSrc,uv+t).rgb+texture(uSrc,uv-t).rgb+texture(uSrc,uv+vec2(t.x,-t.y)).rgb)*2.;
 o=vec4(c/12.,1);}`;
 
-/** Leaves everything under .8 as it is, so the theme's colors stay true, and rolls the rest off. */
-export const COMPOSE = /* glsl */ `uniform sampler2D uScene,uBloom;
+/**
+ * Blurs and dims what lies outside the circles in focus (each: middle, sharp radius, blurred
+ * radius; none when the radius is 0), then leaves everything under .8 as it is, so the theme's
+ * colors stay true, and rolls the rest off.
+ */
+export const COMPOSE = /* glsl */ `uniform sampler2D uScene,uBloom,uSoft;
 uniform vec2 uSize;
-uniform float uGlow;
+uniform vec4 uFocus[6];
+uniform float uGlow,uDof;
 out vec4 o;
 void main(){vec2 uv=gl_FragCoord.xy/uSize;
-vec3 c=texture(uScene,uv).rgb+texture(uBloom,uv).rgb*uGlow;
+vec3 c=texture(uScene,uv).rgb;
+if(uDof>0.){float k=1.;
+for(int i=0;i<6;i++){vec4 f=uFocus[i];
+if(f.z>0.)k=min(k,smoothstep(f.z,f.w,length(gl_FragCoord.xy-f.xy)));}
+k*=uDof;
+c=mix(c,texture(uSoft,uv).rgb*(1.-.18*k),k);}
+c+=texture(uBloom,uv).rgb*uGlow;
 vec3 over=max(c-.8,0.);
 c=min(c,.8)+.2*(1.-exp(-over/.2));
 o=vec4(c,1);}`;
