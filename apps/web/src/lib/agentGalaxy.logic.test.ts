@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { galaxyLayout } from "./agentGalaxy.logic";
+
+const planetOrbits = (layout: ReturnType<typeof galaxyLayout>) =>
+  layout.orbits.filter((orbit) => !orbit.belt);
+
+describe("galaxyLayout", () => {
+  it("gives each of a few planets its own orbit, like a solar system", () => {
+    const layout = galaxyLayout({ counts: [0, 4, 0], idle: 0 });
+    expect(planetOrbits(layout).map((orbit) => orbit.count)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("keeps planets smaller than the sun's bright core", () => {
+    for (const total of [1, 4, 8, 30]) {
+      const { size } = galaxyLayout({ counts: [0, total, 0], idle: 0 });
+      // A planet that waits for the user is drawn 1.15 times larger; the core reaches about 0.9.
+      expect(size * 1.15).toBeLessThan(0.9);
+    }
+  });
+
+  it("spaces the orbits apart whatever the planets' size", () => {
+    for (const total of [1, 4, 8, 30]) {
+      const radii = planetOrbits(galaxyLayout({ counts: [0, total, 0], idle: 0 })).map(
+        (orbit) => orbit.radius,
+      );
+      expect(radii[0]).toBeGreaterThanOrEqual(4);
+      radii.slice(1).forEach((radius, index) => {
+        expect(radius - radii[index]!).toBeGreaterThanOrEqual(1.5);
+      });
+    }
+  });
+
+  it("keeps what waits for the user closest to the sun", () => {
+    const layout = galaxyLayout({ counts: [1, 2, 1], idle: 0 });
+    expect(planetOrbits(layout).map((orbit) => orbit.group)).toEqual([0, 1, 1, 2]);
+  });
+
+  it("shares orbits evenly once there are many planets", () => {
+    const eight = planetOrbits(galaxyLayout({ counts: [0, 8, 0], idle: 0 }));
+    expect(eight.map((orbit) => orbit.count)).toEqual([2, 2, 2, 2]);
+
+    const many = galaxyLayout({ counts: [3, 30, 2], idle: 0 });
+    const orbits = planetOrbits(many);
+    expect(orbits.length).toBeLessThanOrEqual(6);
+    expect(orbits.reduce((sum, orbit) => sum + orbit.count, 0)).toBe(35);
+    for (const orbit of orbits) {
+      // The arc between two neighbors leaves room for both planets and a gap.
+      expect((orbit.radius * Math.PI * 2) / orbit.count).toBeGreaterThanOrEqual(many.size * 3);
+    }
+  });
+
+  it("puts the idle planets in a belt beyond the last orbit", () => {
+    const layout = galaxyLayout({ counts: [0, 4, 0], idle: 5 });
+    const belt = layout.orbits.at(-1)!;
+    expect(belt).toMatchObject({ belt: true, count: 5, radius: layout.belt });
+    expect(belt.radius).toBeGreaterThan(planetOrbits(layout).at(-1)!.radius);
+    expect(layout.reach).toBeGreaterThan(belt.radius);
+  });
+});

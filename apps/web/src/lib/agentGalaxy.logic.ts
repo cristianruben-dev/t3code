@@ -35,19 +35,30 @@ export interface GalaxyOrbit {
   readonly speed: number;
 }
 
-const FULL_SIZE = 1.2;
-const LEAST_SIZE = 0.6;
+// Below the sun's bright core, which reaches about 0.9, so the sun leads the system.
+const FULL_SIZE = 0.7;
+const LEAST_SIZE = 0.4;
+/** Past this many orbits, planets share them instead of spreading the system thin. */
+const MOST_ORBITS = 6;
+/** Clear of the sun's glow. */
+const FIRST_RADIUS = 4.3;
 
 /**
  * The orbits for groups of planets, from the sun outwards, with the idle ones in a belt at the
- * edge. Planets of one orbit turn together and orbits stay apart, so planets never collide.
+ * edge. A few planets get an orbit each, like a solar system; more share them evenly. Planets of
+ * one orbit turn together and orbits stay apart, so planets never collide.
  */
 export function galaxyLayout(input: { readonly counts: readonly number[]; readonly idle: number }) {
   const total = input.counts.reduce((sum, count) => sum + count, 0);
-  const size = Math.min(Math.max(FULL_SIZE - 0.03 * (total - 4), LEAST_SIZE), FULL_SIZE);
-  const gap = size * 2.9;
+  const size = Math.min(Math.max(FULL_SIZE - 0.025 * (total - 4), LEAST_SIZE), FULL_SIZE);
+  const orbitsFor = (share: number) =>
+    input.counts.reduce((sum, count) => sum + Math.ceil(count / share), 0);
+  let share = 1;
+  while (orbitsFor(share) > MOST_ORBITS) share += 1;
+  // Apart by distance, not by planet size, so smaller planets do not crowd the orbits together.
+  const gap = orbitsFor(share) <= 4 ? 1.9 : 1.6;
   const orbits: GalaxyOrbit[] = [];
-  let radius = 3.4 + size * 1.5;
+  let radius = FIRST_RADIUS;
   const push = (orbit: Pick<GalaxyOrbit, "group" | "belt" | "radius" | "count">) => {
     const index = orbits.length;
     orbits.push({
@@ -60,16 +71,16 @@ export function galaxyLayout(input: { readonly counts: readonly number[]; readon
   input.counts.forEach((count, group) => {
     let left = count;
     while (left > 0) {
-      const room = Math.max(1, Math.floor((radius * Math.PI * 2) / (size * 5)));
-      // Two half-full orbits look better than a full one and a stray planet.
-      const here = left <= room ? left : Math.min(room, Math.ceil(left / 2));
+      const room = Math.max(1, Math.floor((radius * Math.PI * 2) / (size * 4)));
+      // Even orbits look better than full ones and a stray planet.
+      const here = Math.min(Math.ceil(left / Math.ceil(left / share)), room);
       push({ group, belt: false, radius, count: here });
       left -= here;
       radius += gap;
     }
   });
   const edge = orbits.at(-1)?.radius ?? radius;
-  const belt = input.idle > 0 ? edge + gap * 0.5 + 1.6 : null;
+  const belt = input.idle > 0 ? edge + gap * 0.5 + 1.4 : null;
   if (belt !== null) push({ group: -1, belt: true, radius: belt, count: input.idle });
   return {
     orbits,
