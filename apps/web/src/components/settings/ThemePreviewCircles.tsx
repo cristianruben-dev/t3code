@@ -74,12 +74,24 @@ export function previewColorsOf(
   return card.previews.find((preview) => preview.mode === mode)?.colors ?? null;
 }
 
+/**
+ * Themes that share one accent can name the color their card leads with in their CSS, as
+ * `--theme-preview` or `--theme-preview-light` / `--theme-preview-dark`.
+ */
+function previewColorFromCss(css: string | undefined, mode: ThemeAppearance): string | null {
+  if (css === undefined) return null;
+  const named = (name: string) =>
+    new RegExp(`${name}\\s*:\\s*(#[0-9a-fA-F]{3,8})\\b`).exec(css)?.[1] ?? null;
+  return named(`--theme-preview-${mode}`) ?? named("--theme-preview");
+}
+
 export function getThemeCardDefinition(theme: ThemeDefinition): ThemeCardDefinition {
   return {
     id: theme.id,
     label: theme.label,
     previews: getThemeModes(theme).map((mode) => {
       const colors = getThemeColorsForMode(theme, mode) ?? theme.colors;
+      const preview = previewColorFromCss(theme.css, mode);
       return {
         mode,
         colors: {
@@ -87,9 +99,9 @@ export function getThemeCardDefinition(theme: ThemeDefinition): ThemeCardDefinit
           canvas: colors.canvas,
           surface: colors.surface,
           accentSurface: colors.accentSurface,
-          accent: colors.accent,
+          accent: preview ?? colors.accent,
           messageSurface: colors.messageSurface,
-          messageAction: colors.messageAction,
+          messageAction: preview === null ? colors.messageAction : colors.accent,
         },
       };
     }),
