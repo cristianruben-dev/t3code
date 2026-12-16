@@ -13,6 +13,7 @@ function agentState(thread: EnvironmentThreadShell): AgentState | null {
   switch (resolveThreadListStatus(thread)) {
     case "approval":
     case "input":
+    case "action":
     case "request":
       return "asking";
     case "preparing":
