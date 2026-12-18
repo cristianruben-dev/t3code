@@ -13,7 +13,11 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
-import { mergeAnsweredUsage, useUsage, type EnvironmentUsageStatus } from "~/state/usage";
+import {
+  mergeAnsweredUsage,
+  type EnvironmentUsageStatus,
+} from "@t3tools/client-runtime/state/usage-selection";
+import { useUsage } from "~/state/usage";
 
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
