@@ -1,5 +1,6 @@
 import "culori/css";
 import { converter, parse } from "culori/fn";
+import { readableThemeColorOn } from "@t3tools/shared/themeColors";
 import { useSyncExternalStore } from "react";
 
 import { useTheme } from "~/hooks/useTheme";
@@ -9,7 +10,6 @@ import {
   getThemeDefinition,
   getThemeColorsForMode,
   getThemeColorVariable,
-  readableThemeColorOn,
   resolveThemeHalf,
   subscribeToCustomThemes,
   THEME_COLOR_ROLES,
