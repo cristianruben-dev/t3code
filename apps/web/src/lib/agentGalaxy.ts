@@ -5,6 +5,7 @@ import {
   orbitSlots,
   hashKey,
   labelSpot,
+  moonSlots,
   placeLabels,
   type LabelBox,
   type LabelSide,
@@ -82,7 +83,10 @@ interface Moon {
   readonly key: string;
   tone: GalaxyMoonTone;
   readonly seed: number;
-  readonly angle: number;
+  /** Its place around the planet, which sets its orbit and holds until it is gone. */
+  readonly slot: number;
+  /** Its subagent left the list: it falls back into the planet. */
+  leaving: boolean;
   grown: number;
   position: Vec;
   size: number;
@@ -98,7 +102,7 @@ interface Body {
   slot: number;
   radius: number;
   size: number;
-  at: { angle: number; radius: number; size: number };
+  at: { angle: number; radius: number; size: number; lean: number; lift: number };
   moons: Moon[];
   position: Vec;
   screen: { x: number; y: number; depth: number; size: number };
@@ -144,6 +148,9 @@ interface MoonElements extends GalaxyElements {
   readonly planet: string;
   /** Half the label's width, kept so the frame does not measure it. */
   half: number;
+  shown: boolean;
+  /** When the label last gave way, on the galaxy's clock. */
+  hidAt: number;
 }
 
 interface Wave {
@@ -172,7 +179,7 @@ const SUN_GOLD: Rgb = [1, 0.66, 0.34];
 /** The share left at which the ring turns to the limited color. */
 const SUN: Pick<Body, "position" | "at"> = {
   position: [0, 0, 0],
-  at: { angle: 0, radius: 0, size: 1.1 },
+  at: { angle: 0, radius: 0, size: 1.1, lean: 0, lift: 0 },
 };
 const GOLD: Rgb = [1, 0.8, 0.42];
 const MOON_STATUS: Record<GalaxyMoonTone, GalaxyStatus> = {
@@ -204,12 +211,16 @@ const THREE_QUARTERS = 2.5;
 const SLOW_MOTION = 0.3;
 /** Halvings of the blurred scene behind a planet in focus. */
 const SOFT_LEVELS = 4;
-/** The planet in focus and its first moons, which stay sharp while the rest blurs. */
-const FOCUS_CIRCLES = 6;
 const LENS = 2.75;
 /** What a galaxy draws before anyone picks a quality: the original renderer. */
 const ORIGINAL: GalaxyQualityProfile = { ...GALAXY_QUALITY.saver, pixelRatio: 1.5, frameMs: 30 };
 const MAX_MOONS = 8;
+/** The planet in focus and its moons, which stay sharp while the rest blurs; COMPOSE has as many. */
+const FOCUS_CIRCLES = 1 + MAX_MOONS;
+/** How much farther apart two moon labels must be for a hidden one to show, in pixels. */
+const LABEL_SLACK = 24;
+/** How long a moon label that gave way stays hidden, so crossing moons do not make it blink. */
+const LABEL_REST_SECONDS = 1.2;
 const ROCK = 4;
 const MOON_KINDS = [ROCK, 1, 3, 5];
 const MAX_SURFACES = 32;
@@ -454,6 +465,9 @@ export function createAgentGalaxy(
   let card: HTMLElement | null = null;
   let cardSize = { width: 0, height: 0 };
   const hoverListeners = new Set<() => void>();
+  /** The moon the user picked, which may not be in the sky, or not any more. */
+  let pickedMoon: string | null = null;
+  /** The picked moon while it is in the sky; without it the view is the planet's again. */
   let focusedMoon: string | null = null;
   let hoveredMoon: string | null = null;
   /** 1 while the moons move, 0 while the user looks at one of them. */
@@ -556,6 +570,7 @@ export function createAgentGalaxy(
       if (orbit && !body.leaving) {
         const goal = orbit.phase + orbitTime * orbit.speed + body.slot;
         body.at.angle += turn(goal - body.at.angle) * ease;
+        body.at.lean += (orbit.lean - body.at.lean) * ease;
       }
       body.at.radius += (body.radius - body.at.radius) * ease;
       const point = hovered === body.key ? 1 : 0;
@@ -572,22 +587,30 @@ export function createAgentGalaxy(
         bodies.delete(body.key);
         continue;
       }
-      const { lean, lift } = bodyMotion(body.seed, body.status === "idle");
-      const spot = onCircle(body.at.radius, body.at.angle, orbit?.lean ?? lean);
-      body.position = [spot[0], spot[1] + lift, spot[2]];
+      const { lift } = bodyMotion(body.seed, body.status === "idle");
+      body.at.lift += (lift - body.at.lift) * ease;
+      const spot = onCircle(body.at.radius, body.at.angle, body.at.lean);
+      body.position = [spot[0], spot[1] + body.at.lift, spot[2]];
       const { x, y, depth, scale } = toScreen(body.position);
       body.screen = { x, y, depth, size: body.at.size * scale };
       const hides = front !== undefined && front !== body && depth < front.screen.depth + 1;
       body.clear += ((hides ? 0 : 1) - body.clear) * ease;
-      body.moons.forEach((moon, index) => {
-        moon.grown = calm.matches ? 1 : Math.min(1, moon.grown + seconds * 0.8);
-        const grown = 1 - (1 - Math.max(moon.grown, 0)) ** 3;
-        const { radius, speed, lean } = moonOrbit(body, index);
-        const angle = moon.angle + moonTime * speed;
+      if (body.moons.some((moon) => moon.leaving && (calm.matches || moon.grown <= 0))) {
+        body.moons = body.moons.filter(
+          (moon) => !moon.leaving || (!calm.matches && moon.grown > 0),
+        );
+        // Their places are free for the moons that did not fit.
+        growMoons(body.key);
+      }
+      for (const moon of body.moons) {
+        const change = seconds * (moon.leaving ? -1.2 : 0.8);
+        moon.grown = calm.matches ? 1 : clamp(moon.grown + change, 0, 1);
+        const grown = 1 - (1 - moon.grown) ** 3;
+        const { radius, angle, lean } = moonOrbit(body, moon.slot, moonTime);
         moon.position = add(body.position, onCircle(radius * grown, angle, lean));
         const lit = moon.key === hoveredMoon ? 1.25 : 1;
         moon.size = body.at.size * 0.2 * grown * lit + 0.001;
-      });
+      }
     }
   }
 
@@ -1026,7 +1049,7 @@ export function createAgentGalaxy(
           at: moon.position,
           size: moon.size,
           kind: MOON_KINDS[moon.seed % MOON_KINDS.length]!,
-          spin: driftTime * 0.3 + index * 3,
+          spin: driftTime * 0.3 + moon.slot * 3,
           seed: (moon.seed >>> 5) % 41,
           tint: moonColor(moon.tone),
           tinted: focusedMoon === null ? 0.7 : 0.35,
@@ -1113,7 +1136,7 @@ export function createAgentGalaxy(
     for (const body of bodies.values()) {
       const orbit = layout.orbits[body.orbit];
       if (orbit && body.status === "working") {
-        const shape = { radius: body.at.radius, lean: orbit.lean, thick };
+        const shape = { radius: body.at.radius, lean: body.at.lean, thick };
         draw([0, 0, 0], shape, palette.working, {
           from: body.at.angle,
           light: 0.75 * lightOf(body),
@@ -1122,13 +1145,12 @@ export function createAgentGalaxy(
           length: (Math.PI * 2 - 0.01) / orbit.count - body.size / orbit.radius,
         });
       }
-      body.moons.forEach((moon, index) => {
-        const { radius, speed, lean } = moonOrbit(body, index);
+      for (const moon of body.moons) {
+        const { radius, angle: from, lean } = moonOrbit(body, moon.slot, moonTime);
         const shape = { radius, lean, thick: 0.012 * Math.max(1, camera.distance / 14) };
-        const from = moon.angle + moonTime * speed;
-        const light = 0.5 * Math.max(moon.grown, 0) * body.clear;
+        const light = 0.5 * moon.grown * body.clear;
         draw(body.position, shape, moonColor(moon.tone), { from, light, base: light * 0.12 });
-      });
+      }
     }
   }
 
@@ -1365,7 +1387,10 @@ export function createAgentGalaxy(
 
   function moveMoonElements() {
     const taken: Array<{ x: number; y: number; half: number }> = [];
-    for (const [key, { planet, hit, label, half }] of moonElements) {
+    // A label that shows keeps its room before a hidden one asks for it.
+    const order = [...moonElements].sort(([, a], [, b]) => Number(b.shown) - Number(a.shown));
+    for (const [key, held] of order) {
+      const { planet, hit, label, half } = held;
       const body = planet === focused ? bodies.get(planet) : undefined;
       const moon = body?.moons.find((option) => option.key === key);
       const spot = moon && toScreen(moon.position);
@@ -1374,9 +1399,12 @@ export function createAgentGalaxy(
         spot &&
         spot.depth > body.screen.depth &&
         Math.hypot(spot.x - body.screen.x, spot.y - body.screen.y) < body.screen.size * 0.95;
-      const reachable = moon && spot && spot.depth > 0.3 && !behind && !diving && moon.grown > 0.5;
+      const reachable =
+        moon && !moon.leaving && spot && spot.depth > 0.3 && !behind && !diving && moon.grown > 0.5;
       hit.style.visibility = reachable && focusedMoon !== key ? "visible" : "hidden";
       if (!reachable) {
+        if (held.shown) held.hidAt = time;
+        held.shown = false;
         label.style.opacity = "0";
         continue;
       }
@@ -1384,10 +1412,15 @@ export function createAgentGalaxy(
       hit.style.transform = `translate(${spot.x}px, ${spot.y}px) scale(${Math.max(size + 6, 16) / 50})`;
       const x = spot.x;
       const y = spot.y + size + 8;
+      const slack = held.shown ? 0 : LABEL_SLACK;
       const meets = taken.some(
-        (other) => Math.abs(other.y - y) < 34 && Math.abs(other.x - x) < other.half + half,
+        (other) =>
+          Math.abs(other.y - y) < 34 + slack && Math.abs(other.x - x) < other.half + half + slack,
       );
-      const shown = focusedMoon === null && (!meets || hoveredMoon === key);
+      const rests = !calm.matches && time - held.hidAt < LABEL_REST_SECONDS;
+      const shown = focusedMoon === null && ((!meets && !rests) || hoveredMoon === key);
+      if (held.shown && !shown) held.hidAt = time;
+      held.shown = shown;
       if (shown) taken.push({ x, y, half });
       label.style.opacity = shown ? "1" : "0";
       label.style.transform = `translate(${Math.round(x - half)}px, ${Math.round(y)}px)`;
@@ -1435,6 +1468,9 @@ export function createAgentGalaxy(
     const seconds = clamp((now - last) / 1000, 0, 0.05);
     last = now;
     settling -= seconds;
+    const watched = focused === null ? undefined : bodies.get(focused);
+    const inSky = watched?.moons.some((moon) => moon.key === pickedMoon && !moon.leaving);
+    focusedMoon = inSky ? pickedMoon : null;
     if (!calm.matches) {
       time += seconds;
       orbitTime += seconds * flow * (focused === null ? 1 : 0.1);
@@ -1585,7 +1621,7 @@ export function createAgentGalaxy(
           slot: 0,
           radius: 0,
           size: 0,
-          at: { angle: 0, radius: 0, size: 0 },
+          at: { angle: 0, radius: 0, size: 0, lean: 0, lift: 0 },
           moons: [],
           position: [0, 0, 0],
           screen: { x: 0, y: 0, depth: 0, size: 0 },
@@ -1614,19 +1650,22 @@ export function createAgentGalaxy(
       const orbit = layout.orbits[body.orbit]!;
       body.at.angle = orbit.phase + orbitTime * orbit.speed + body.slot;
       body.at.radius = body.radius;
+      body.at.lean = orbit.lean;
+      body.at.lift = bodyMotion(body.seed, body.status === "idle").lift;
       growMoons(body.key);
     }
     for (const key of moonLists.keys()) if (!keys.has(key)) moonLists.delete(key);
     if (focused !== null && !keys.has(focused)) {
       focused = null;
+      pickedMoon = null;
       focusedMoon = null;
     }
     paint(2);
   }
 
-  /** The subagents of a planet, which may come before the planet does. */
+  /** The subagents of a planet in any order, which may come before the planet does. */
   function setMoons(key: string, moons: readonly GalaxyMoon[]) {
-    moonLists.set(key, moons.slice(0, MAX_MOONS));
+    moonLists.set(key, moons);
     growMoons(key);
     paint(0.6);
   }
@@ -1635,29 +1674,39 @@ export function createAgentGalaxy(
     const body = bodies.get(key);
     const list = moonLists.get(key);
     if (!body || !list) return;
-    body.moons = list.map(({ key: moonKey, tone }, index) => {
-      const moon = body.moons.find((option) => option.key === moonKey);
-      if (!moon) {
-        return {
-          key: moonKey,
-          tone,
-          seed: hashKey(moonKey),
-          angle: index * 2.2 + 1,
-          grown: 0,
-          position: body.position,
-          size: 0,
-        };
-      }
-      moon.tone = tone;
-      return moon;
-    });
+    const tones = new Map(list.map((moon) => [moon.key, moon.tone]));
+    const slots = moonSlots({ drawn: body.moons, wanted: [...tones.keys()], most: MAX_MOONS });
+    for (const moon of body.moons) {
+      moon.leaving = !tones.has(moon.key);
+      moon.tone = tones.get(moon.key) ?? moon.tone;
+    }
+    const drawn = new Set(body.moons.map((moon) => moon.key));
+    for (const [moonKey, slot] of slots) {
+      if (drawn.has(moonKey)) continue;
+      body.moons.push({
+        key: moonKey,
+        tone: tones.get(moonKey)!,
+        seed: hashKey(moonKey),
+        slot,
+        leaving: false,
+        grown: 0,
+        position: body.position,
+        size: 0,
+      });
+    }
   }
 
   function attachMoon(planet: string, key: string, element: GalaxyElements) {
     const own = new AbortController();
     const { signal } = own;
     const { hit } = element;
-    const held: MoonElements = { planet, ...element, half: 0 };
+    const held: MoonElements = {
+      planet,
+      ...element,
+      half: 0,
+      shown: false,
+      hidAt: Number.NEGATIVE_INFINITY,
+    };
     moonElements.set(key, held);
     const unobserve = observeResize(element.label, () => {
       held.half = element.label.offsetWidth / 2;
@@ -1772,6 +1821,7 @@ export function createAgentGalaxy(
       };
     }
     focused = body ? key : null;
+    pickedMoon = body ? moonKey : null;
     focusedMoon = moon ? moonKey : null;
     diving = false;
     hover(null);
@@ -1796,8 +1846,6 @@ export function createAgentGalaxy(
       const color = body.status === "idle" ? palette.star : statusColor(body.status);
       waves.push({ key: body.key, color, startedAt: time });
       bursts.push({ key: body.key, startedAt: time });
-      // The moons come out again, one after another.
-      body.moons.forEach((moon, index) => (moon.grown = -0.45 - index * 0.12));
     }
     paint((flight?.seconds ?? 0) + 2);
   }
@@ -1988,10 +2036,10 @@ export function createAgentGalaxy(
 
 export type AgentGalaxy = NonNullable<ReturnType<typeof createAgentGalaxy>>;
 
-function moonOrbit(body: Body, index: number) {
+function moonOrbit(body: Body, slot: number, time: number) {
   return {
-    radius: body.at.size * (1.6 + (index % 3) * 0.32),
-    speed: 0.75 - (index % 5) * 0.1,
-    lean: 0.45 - (index % 5) * 0.22,
+    radius: body.at.size * (1.6 + (slot % 3) * 0.32),
+    angle: slot * 2.2 + 1 + time * (0.75 - (slot % 5) * 0.1),
+    lean: 0.45 - (slot % 5) * 0.22,
   };
 }

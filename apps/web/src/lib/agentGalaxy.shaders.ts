@@ -378,13 +378,13 @@ o=vec4(c/12.,1);}`;
  */
 export const COMPOSE = /* glsl */ `uniform sampler2D uScene,uBloom,uSoft;
 uniform vec2 uSize;
-uniform vec4 uFocus[6];
+uniform vec4 uFocus[9];
 uniform float uGlow,uDof;
 out vec4 o;
 void main(){vec2 uv=gl_FragCoord.xy/uSize;
 vec3 c=texture(uScene,uv).rgb;
 if(uDof>0.){float k=1.;
-for(int i=0;i<6;i++){vec4 f=uFocus[i];
+for(int i=0;i<9;i++){vec4 f=uFocus[i];
 if(f.z>0.)k=min(k,smoothstep(f.z,f.w,length(gl_FragCoord.xy-f.xy)));}
 k*=uDof;
 c=mix(c,texture(uSoft,uv).rgb*(1.-.18*k),k);}

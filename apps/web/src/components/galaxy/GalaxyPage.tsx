@@ -88,8 +88,6 @@ import { useUsageSun, type SunUsage, type SunWindow } from "./useUsageSun";
 
 /** More rocks than this only crowd the belt; the newest stay. */
 const MAX_IDLE = 48;
-/** As many as the canvas draws around one planet. */
-const MAX_MOONS = 8;
 // The page header floats over the sky, and the planet's card (left-4, w-80) beside it.
 const INSETS = { top: 52, bottom: 56, left: 336 };
 const SHOW_IDLE_KEY = "t3code.galaxyShowsIdle";
@@ -179,7 +177,7 @@ function MoonsOf(props: {
   readonly onPick: (key: string) => void;
 }) {
   const { galaxy, planetKey } = props;
-  const rows = useVisibleSubagents(threadRefOf(props.thread)).slice(0, MAX_MOONS);
+  const rows = useVisibleSubagents(threadRefOf(props.thread));
   const moons = JSON.stringify(
     rows.map((entry) => ({ key: entry.key, tone: subagentTone(entry) })),
   );

@@ -16,7 +16,6 @@ export function bodyMotion(seed: number, idle: boolean) {
   return {
     kind,
     ringed: kind === 2 && (seed >>> 8) % 2 === 0,
-    lean: 0,
     lift: idle ? (((seed >>> 4) % 100) / 100 - 0.5) * 0.7 : 0,
     /** From -1 to 1. */
     jitter: ((seed >>> 11) % 200) / 100 - 1,
@@ -110,6 +109,29 @@ export function orbitSlots(input: {
   const shift = angle === null ? 0 : angle - input.base - even[first]!;
   const turned = Math.atan2(Math.sin(shift), Math.cos(shift));
   return even.map((slot) => slot + turned);
+}
+
+/**
+ * The place each moon keeps around its planet, by key. A moon already drawn stays in its place
+ * whatever the order of the list, and one on its way out holds its own until it is gone, so new
+ * moons only take the free places. Those that do not fit are left out.
+ */
+export function moonSlots(input: {
+  readonly drawn: readonly { readonly key: string; readonly slot: number }[];
+  readonly wanted: readonly string[];
+  readonly most: number;
+}): ReadonlyMap<string, number> {
+  const held = new Map(input.drawn.map(({ key, slot }) => [key, slot]));
+  const taken = new Set(held.values());
+  const free = Array.from({ length: input.most }, (_, slot) => slot).filter(
+    (slot) => !taken.has(slot),
+  );
+  const slots = new Map<string, number>();
+  for (const key of input.wanted) {
+    const slot = held.get(key) ?? free.shift();
+    if (slot !== undefined) slots.set(key, slot);
+  }
+  return slots;
 }
 
 export type LabelSide = "below" | "above" | "left" | "right";

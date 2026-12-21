@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { galaxyLayout, orbitSlots } from "./agentGalaxy.logic";
+import { galaxyLayout, moonSlots, orbitSlots } from "./agentGalaxy.logic";
 
 const planetOrbits = (layout: ReturnType<typeof galaxyLayout>) =>
   layout.orbits.filter((orbit) => !orbit.belt);
@@ -81,5 +81,25 @@ describe("orbitSlots", () => {
       0,
       ((1 + 0.15) / 2) * TURN,
     ]);
+  });
+});
+
+describe("moonSlots", () => {
+  const drawn = [
+    { key: "a", slot: 0 },
+    { key: "b", slot: 1 },
+    { key: "c", slot: 2 },
+  ];
+
+  it("keeps drawn moons in place when the list changes order or grows past the limit", () => {
+    const slots = moonSlots({ drawn, wanted: ["new", "c", "a", "b"], most: 3 });
+    expect(Object.fromEntries(slots)).toEqual({ a: 0, b: 1, c: 2 });
+  });
+
+  it("gives a place away only once the moon that left it is gone", () => {
+    const wanted = ["new", "a", "c"];
+    expect(moonSlots({ drawn, wanted, most: 3 }).has("new")).toBe(false);
+    const gone = drawn.filter((moon) => moon.key !== "b");
+    expect(moonSlots({ drawn: gone, wanted, most: 3 }).get("new")).toBe(1);
   });
 });
