@@ -8,7 +8,7 @@ import { useEnvironments } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 
 import { readDocumentVisible, subscribeDocumentVisibility } from "../chat/ThreadDetailsMachineLoad";
-import { percentOf } from "../chat/ThreadDetailsMachineLoad.logic";
+import { percentOf } from "@t3tools/client-runtime/host-storage";
 
 function Meter(props: {
   readonly label: string;

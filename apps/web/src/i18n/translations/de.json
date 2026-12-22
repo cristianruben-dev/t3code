@@ -2690,6 +2690,15 @@
   "b069ded57ef01684": "Die Onboarding-Texte prüfen",
   "01f591cca48d38b4": "Den Editor auf die neue API umstellen",
   "10205cfa484b5416": "Herausfinden, warum die Seitenleiste springt, wenn das Fenster in der geteilten Ansicht skaliert wird",
+  "cbf47c59b0ae22c4": "Angemeldet",
+  "a41f942a5d5544d7": "Anmeldung erforderlich",
+  "c7b3ae5f93e6f973": "Weitere Server",
+  "e68dd637d9cfef4e": "Das MCP-Gateway ist aus, daher kannst du dich hier nicht anmelden.",
+  "ebdbdde697bb064d": "Das MCP-Gateway ist aus, daher nutzen Agenten diese Anmeldungen nicht.",
+  "8fe865d8891b046f": "Das MCP-Gateway ist aus. Schalte es unter Labs ein, um Anmeldungen hier zu nutzen.",
+  "d6064ab3de2ceb9b": "Diesen Sendeversuch vergessen?",
+  "95f6e6eb39eb739a": "Die Zustellung wurde nicht bestätigt. Die ursprüngliche Nachricht kann noch ankommen.",
+  "5862b59a59f2ffb3": "Dein Entwurf bleibt hier. Wenn du diesen Versuch vergisst, startet ein erneutes Senden einen separaten Nebenchat.",
   "df4fdf30955a7955": "Wird komprimiert, bevor der Cache abläuft…",
   "01072a167f10eb08": "Wird komprimiert…",
   "cd7b04b6cf312a8e": "Vor Ablauf des Caches automatisch komprimiert",
@@ -3187,6 +3196,7 @@
     ]
   ],
   "5906e2d9c2a37c35": ["„", ["name"], "“ überschreitet das Anhanglimit von ", ["size"], "."],
+  "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
   "7a852a806bf97a90": "Diese Umgebung war mit diesem Konto über T3 Connect nicht erreichbar.",
   "2cab5cc58b8bf952": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
   "faf9a54c3da0cfa0": "Geräte-Hub",
@@ -3700,10 +3710,6 @@
   "b194c0c461e28712": ["Feedback an OpenAI gesendet.\n\nThread-ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Feedback konnte nicht an OpenAI gesendet werden.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Ein Fehler ist aufgetreten.",
-  "7c3356f5c9b20257": "<1 Min.",
-  "be0b1613de92e6ea": [["count"], " Min."],
-  "2623428ac6566efa": [["count"], " Std."],
-  "0494da6b334ce1dc": [["count"], " T."],
   "99176868269d7231": "Mehr",
   "768276567a03861e": "Erledigen",
   "9d8419ae066f8832": "Neu anordnen",
@@ -5987,6 +5993,7 @@
   "68a6002c522ab033": ["Datei gelesen +", ["count"], " weitere"],
   "27b24e3e8eaada60": [["path"], " gelesen +", ["count"], " weitere"],
   "1eda8f0046341481": [["path"], " gelesen"],
+  "9934be8a15d616f3": [["amount"], " (teilweise)"],
   "730cbd27813906fc": [
     [
       "count",
@@ -6196,32 +6203,32 @@
   "6201064c845571c1": "Verbinde dich erneut mit der Umgebung und versuche es noch einmal.",
   "973ddef4f49f2163": "Gerät",
   "8d7d4c2cb1e435e6": ["Anbieter wird erneut versucht (", ["progress"], ")"],
-  "bbcaa620cee86923": [
+  "263afa19a3ef31de": [
     [
       "attempt",
       "plural",
       {
-        "one": ["Anbieter wiederhergestellt (", ["progress"], " Versuche)"],
+        "one": ["Anbieter wiederhergestellt (", ["progress"], " Versuch)"],
         "other": ["Anbieter wiederhergestellt (", ["progress"], " Versuche)"]
       }
     ]
   ],
-  "4eabca0c205a03e4": [
+  "52d574b7f1eaf3ce": [
     [
       "attempt",
       "plural",
       {
-        "one": ["Nutzungslimit nach ", ["progress"], " Versuchen erreicht"],
+        "one": ["Nutzungslimit nach ", ["progress"], " Versuch erreicht"],
         "other": ["Nutzungslimit nach ", ["progress"], " Versuchen erreicht"]
       }
     ]
   ],
-  "16c4ec04bb4ced1f": [
+  "a0b431fe56ba143a": [
     [
       "attempt",
       "plural",
       {
-        "one": ["Anbieterfehler nach ", ["progress"], " Versuchen"],
+        "one": ["Anbieterfehler nach ", ["progress"], " Versuch"],
         "other": ["Anbieterfehler nach ", ["progress"], " Versuchen"]
       }
     ]
@@ -6797,7 +6804,6 @@
   "6e63446be265174c": "Issues öffnen",
   "c239ef746faef305": "T3 Code in einer anderen App verwenden (MCP)",
   "c4a57796810f295b": "Workflows öffnen",
-  "32c235ca2eb4b109": "Galaxie öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
   "b67bb846c01caafa": "Vorherigen Arbeitsbereich fokussieren",
@@ -7425,6 +7431,7 @@
   "f1f3d81d2a97f0ed": "Wird initialisiert...",
   "463a465f7da99e88": "Git initialisieren",
   "f138b297bd462725": "Optionen für Git-Aktionen",
+  "2f138fe15b316411": "Summen werden geladen",
   "52a49c91029053f0": "Ordner",
   "49ab62abc64e7594": "Standard-Branch",
   "105f99a4e5b6c362": "Dateien",
@@ -8011,6 +8018,7 @@
   "58be89b53188dea6": "Dadurch wird der Gesprächsverlauf dieses Threads dauerhaft gelöscht.",
   "2713f967f437f01d": "Thread konnte nicht gelöscht werden",
   "2a75a0477e58f02c": ["Projekte: ", ["projects"]],
+  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
   "985e9f1dac7c604e": "Projekte durchsuchen",
   "c5411f9b4e5753a8": "Projekte durchsuchen...",
   "a39800db88f2d5c6": ["Projekteinstellungen für ", ["project"]],
@@ -8042,6 +8050,7 @@
   "08ff4b5e32bc46b8": "Keine passenden Projekte.",
   "6392f9e0f61ae70c": "Noch keine Projekte",
   "19df05d390e2c3ae": "Alle Projekte anzeigen",
+  "2c9a9539e606d4fd": "Keine Threads in den ausgewählten Umgebungen",
   "84fa7d3765db7e84": "Noch keine Threads",
   "5a1318ba39deca58": [
     {
@@ -9034,6 +9043,17 @@
   "3b890173a6021412": "Aktualisiere den Server dieser Umgebung, um aktive Threads umzusortieren.",
   "54604e3f4e62f601": ["Gruppe „", ["name"], "“ loslösen?"],
   "a7c968e6e1d16e87": "Dadurch werden die Threads der Gruppe aus deinem Bereich „Angeheftet“ entfernt.",
+  "7bac7ac07f4f49f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread loslösen?"],
+        "other": [["count"], " Threads loslösen?"]
+      }
+    ]
+  ],
+  "d6c1accd646153b4": "Dadurch werden diese Threads aus deinem Bereich „Angeheftet“ entfernt.",
   "d1b05dce314d9c1e": "Thread „dieser Thread“ loslösen?",
   "d76787f796274a3c": ["Thread „", ["title"], "“ loslösen?"],
   "6695b76e97426e7a": "Dadurch wird der Thread aus deinem Bereich „Angeheftet“ entfernt.",
@@ -9476,6 +9496,11 @@
   "984c25ffcae69300": "Backend hinzufügen",
   "08570ee0982df89d": "Wird gekoppelt...",
   "3bbae7c96b6cbfc3": "App öffnen",
+  "b2df1f5aabfaddb7": "Zur Nachricht hinzufügen",
+  "27418c5d14b935cf": "Verwende Buchstaben, Ziffern und Unterstriche, beginnend mit einem Buchstaben oder Unterstrich.",
+  "706af922fb7e59d9": "Diese Nachricht hat bereits einen Schlüssel mit diesem Namen.",
+  "cabc718fa1a5c436": "Wert",
+  "34aabf4a37fed1e5": "Secret hinzufügen",
   "4ece402ab42212cd": [["seconds"], " s"],
   "8e4c1631604e90ae": [["minutes"], " Min. ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " Std. ", ["minutes"], " Min."],
@@ -9699,11 +9724,13 @@
   ],
   "a13e3bbafd7c8946": "Dateien anhängen",
   "0ebf9046d78c81e0": "Dateien oder einen Ordner anhängen",
+  "6b9a9acebe42c1e4": "Anhängen",
+  "e5c66582b2bd9e12": "Dateien oder ein Secret anhängen",
   "3e04fb123bbf31b4": "Der Entwurfsanhang konnte nicht lokal gespeichert werden und geht beim Navigieren möglicherweise verloren.",
   "81709882b9996586": "Dateien anhängen",
-  "4b560e8031503fc3": "Dateien oder einen Ordner anhängen",
   "5f1018e6ac1d0b37": "Dateien…",
   "5170ee5a3814cc69": "Ordner…",
+  "faa1b39d65f7cb62": "Secret…",
   "7f8baa751c911108": "Hinweisdetails",
   "40a8b4e2270637a2": ["Vollständigen Titel anzeigen: ", ["title"]],
   "2deeb2e7526036bb": "Titeldetails anzeigen",
@@ -9947,8 +9974,6 @@
   "5e042a9c692125e7": "Vorheriges Medium",
   "ee904ce2d9eb12e8": "Dieses Bild konnte nicht geladen werden.",
   "66641d0669ac2b37": "Bild nicht verfügbar. Die Datei wurde möglicherweise verschoben oder gelöscht.",
-  "39fe33ed27be7b11": "Alle Medien",
-  "a63c43126ee27f04": [["name"], " anzeigen"],
   "99a118d99dd0626c": "Auf Bild zeichnen",
   "2b36dc7c5be8ad4e": "Nächstes Medium",
   "49e543f73bb88d18": "Verbinde dich erneut mit dieser Umgebung und öffne das Medium noch einmal.",
@@ -10133,7 +10158,6 @@
   "1b701d046029f013": "Datei kann nicht im Browser geöffnet werden",
   "e302f2ff8b95e12b": "Relativer Pfad konnte nicht kopiert werden",
   "62464c2e857ca14f": "Vollständiger Pfad konnte nicht kopiert werden",
-  "b0f0eb1ac68d5dc8": "Zwischenablage-API nicht verfügbar.",
   "c0da2587fc795ced": "Medienvorschau",
   "ca22903258f8a238": "Im integrierten Browser öffnen",
   "46377bad527326ed": "Herunterladen",
@@ -10241,28 +10265,9 @@
   "af6bc7ae73374c91": "Arbeitsverlauf wird geladen",
   "015a485547489ae6": "Noch keine Nachrichten",
   "70267e0b78c1df51": "Sende eine Nachricht, um die Unterhaltung zu beginnen.",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " Tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Kontext komprimiert: ",
+  "34cd7ecdba15034c": "Kontext komprimiert",
+  "6e66ea25a61c51a4": [
+    "(",
     {
       "i": 1,
       "v": "v"
@@ -10275,7 +10280,7 @@
       "i": 3,
       "v": "v"
     },
-    " Tokens"
+    " Tokens)"
   ],
   "5e304d3afa0b58f1": "Durch Umlenken abgebrochen",
   "a060187e70ab99ff": "Neues Modell",
@@ -11294,6 +11299,7 @@
       }
     }
   ],
+  "08e4f118ba567126": "Warten auf den nächsten Versuch",
   "46119b67f9a0235a": ["Wird ", ["time"], " fortgesetzt"],
   "d476966d0432c477": ["Wurde ", ["time"], " zurückgesetzt"],
   "48ccf4190b671dc7": ["Wird ", ["time"], " zurückgesetzt"],
@@ -11430,9 +11436,6 @@
   "dc60a55261658ce6": "Setup",
   "23b8c1f7de1c0d65": "Terminal öffnen",
   "d493907255bf9f03": "Lokal arbeiten",
-  "26c2b3f1a0eb84d8": "Zoom",
-  "3209db2d77f23810": "An Fenster anpassen",
-  "13db47aa5e216814": "Originalgröße",
   "ca5397d714dca11e": [["name"], ", zoombares Bild"],
   "a94e7cc3467cdfec": "Klicke zum Vergrößern oder zum Einpassen. Zum Zoomen zusammenziehen oder Ctrl+Scrollen, zum Verschieben scrollen oder ziehen. Enter schaltet den Zoom um, Plus oder Minus zoomt, 0 passt ein.",
   "9cdd66bcf2496b9b": [["percent"], " % Zoom"],
@@ -11636,8 +11639,10 @@
   "0eb20c05c6f7254f": "Das Limit für Anhänge ist erreicht.",
   "ee0fa654072fd5eb": "Der Entwurf hat diesen Anhang abgelehnt (Duplikat oder Limit für Anhänge erreicht).",
   "9b9e4718603d7ee4": "Antwortmodell für diesen Thread wechseln",
+  "d081e3732b61a373": "Schlüssel oder Passwort hinzufügen, außerhalb des Chats gespeichert",
   "7622fc5f36567f48": "Eine Nebenfrage in einem neuen Nebenchat stellen",
   "fc03ea4f0b8998b7": "Wie /side",
+  "18617c48ad63b6fb": "Ab der letzten Antwort forken",
   "cdba0f49a3696806": "Eine neue Sitzung starten; frühere Nachrichten bleiben sichtbar",
   "5b64e8bec77304dd": "Anbieterbefehl ausführen",
   "e9be2b28ba668425": [["scope"], "-Skill"],
@@ -12877,44 +12882,8 @@
   "6040bfe66c32b5d2": "Abfrage des Arbeitsbereichs fehlgeschlagen.",
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
+  "fd0322cdd77dacec": "Dateidownload wird vorbereitet…",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
-  "1f94e1e1a00abf37": "Film schließen",
-  "434e56cd74e98446": "Pause",
-  "c8f628c10dd40f1c": "Abspielen",
-  "21beda4e14f1c956": "Tageszeit",
-  "cbf2bbb0473a2ddc": "Die letzten 24 Stunden werden gelesen",
-  "6b3c7dd5065c9f42": "In den letzten 24 Stunden ist nichts passiert",
-  "b50bb7f5f11fe019": "Einige Agenten konnten nicht gelesen werden, daher sind Teile ungefähr",
-  "dbef531d4b5b448f": "Ganze Galaxie",
-  "099f3d014055d5bd": ["Zurück zu ", ["title"]],
-  "322d2ae8a22cac3b": "Galaxie",
-  "56afc7d82fa53d05": "Die letzten 24 Stunden abspielen",
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " braucht dich"],
-        "other": [["count"], " brauchen dich"]
-      }
-    ]
-  ],
-  "b92270a81449e13c": [["count"], " zu prüfen"],
-  "d97bcd4bec954618": [["count"], " in 30 Tagen erledigt"],
-  "4ba639adbcca7a74": [["limit"], ": ", ["amount"]],
-  "3a38ede2cb2cd418": [["count"], " inaktive ausblenden"],
-  "497f9cf353ce916b": [["count"], " inaktive anzeigen"],
-  "dc2dba10a4ff852d": [["percent"], "% übrig"],
-  "e4736b980def4417": "Hat dich gebraucht",
-  "ff1728d6a7065373": "Arbeitet",
-  "3d41cc1139ee6de7": "Fertig",
-  "7cda14a9e8aaefb0": "Angehalten",
-  "1b7c524fccf06537": "Braucht dich",
-  "9bf5ecc84cac00d9": "Zum Heranfliegen klicken",
-  "dfb94d9d87715192": "Planlimits",
-  "ccb2e51b658c4faf": "Klicken zum Zentrieren",
-  "b1585ac6f8429e31": "Kein Agent meldet Planlimits.",
-  "1a700fe609071222": "Thread öffnen",
   "d498e8e9a32fe62b": "Der Server ist nicht erreichbar.",
   "0f6d03b1323bca27": "Etwas ist schiefgelaufen. Versuche es erneut.",
   "7227c80299491e90": "Gesendet",
@@ -12940,14 +12909,6 @@
   "c82c2e3732669c2f": "Angehängte Dateien dürfen insgesamt bis zu 10 MB pro Nachricht groß sein.",
   "b8fa79bd3694a4d5": "Diese Datei kann nicht angehängt werden. Bilder müssen PNG, JPEG, GIF oder WebP sein.",
   "4ac4425e9c5460e8": "Dieses Element konnte nicht geladen werden.",
-  "47c77a112e5698f7": "Oder eigene Antwort eingeben",
-  "9f83e77a83eaaf0c": "Öffne den Thread, um zu antworten",
-  "6e156f6a4be2bee5": "Working",
-  "901e6da1e5becd04": "Ready to review",
-  "86cdf65723fae7cd": "Recent",
-  "5664b0e2d4dc8bd4": "Home",
-  "7c5a3071fb7d9f14": "Nothing needs you",
-  "af697545d6b55ba1": "Threads that ask, run, or finish show up here.",
   "bbb158c9f8808458": "Der Kommentar konnte nicht gepostet werden",
   "c0a2d58ea50122a3": "Der Tracker hat es abgelehnt.",
   "687d9e0b04e5d23e": "Kommentar hinzufügen",
@@ -14051,6 +14012,7 @@
       }
     ]
   ],
+  "ddadb39f4b251309": [["count"], "+ Dateien"],
   "f192df1431dc553d": ["in ", ["app"], " angesehen"],
   "b220feac2662ad6e": "angesehen",
   "5ed25b84783d8069": "Diese Häkchen werden hier gespeichert, nicht auf dem Host",
@@ -16127,14 +16089,6 @@
   "1c5879d287821457": "Als Standard festlegen",
   "4082cde5252183e6": "Erreichbar unter",
   "61918b75e76d6335": "Ausgewogen",
-  "b8a476b047eed214": "Hoch",
-  "b36ee2a2cd059ebb": "Ultra",
-  "c1854ef26b6e1141": "am Netzteil",
-  "b434ee58c175f956": "im Akkubetrieb",
-  "368f974a8bea2f33": "Akku schwach",
-  "e17c51f3c6bd7b67": "Stromquelle unbekannt",
-  "05001e63942fc8df": "Galaxie-Qualität",
-  "4396e51afdee2597": ["Auto: ", ["quality"], ", ", ["reason"]],
   "60be730d7d5032dc": "Leistung",
   "1cf82eac83527dee": "Energiesparen",
   "a41860df090da07d": "Erweitert",
@@ -17466,8 +17420,6 @@
   "6a328224de0502b9": "Standard",
   "3a6db4ed8fb7bb53": "Schriften suchen…",
   "ea08337bcadd35b4": "Keine Schriften gefunden.",
-  "c1c65c51f855519e": "Auto zeichnet die Galaxie am Netzteil in bester Qualität und spart Akku, wenn er zur Neige geht.",
-  "4681ff0fc59e407b": "Galaxie-Qualität auf Standard zurücksetzen",
   "552e844450a93349": "Es sind keine Browser-Profildaten zum Löschen verfügbar.",
   "80015361e96c9fa9": "System",
   "a5e20701f9d2dcdd": "Hell",
@@ -17733,6 +17685,7 @@
   "7654e172ff3b2511": "Tastenkürzel konnte nicht entfernt werden",
   "f8c163a469780599": "Das Tastenkürzel wurde nicht entfernt.",
   "0d1271defa812dae": "keybindings.json öffnen",
+  "7baeba88b961ec4c": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
   "ba861fd9cbf4595e": "Verbinde eine Umgebung, um Tastenkürzel zu ändern.",
   "d2579ef5c9a5da83": "Diese Verbindung kann Tastenkürzel anzeigen, aber nicht ändern.",
   "64b7e0256ef5677d": "T3 Code erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",
@@ -19151,7 +19104,7 @@
     ", um seine Geheimnisanbieter zu verwalten."
   ],
   "13d4f258e93f1dc1": "Verbinde eine Umgebung, um die Geheimnisanbieter zu verwalten, aus denen ihre Anbietervariablen lesen.",
-  "88466f5a03be2419": "Umgebungsweite Einstellung. Wähle eine Umgebung, um sie zu ändern.",
+  "613ad09677b05c45": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
   "086f5a6d6476d383": [
     {
       "i": 1,
@@ -19304,6 +19257,7 @@
   "8093a166374c3111": "Panel-Animationen",
   "4289aa2fe13992f5": "Sprache",
   "3ac964c639e5b2de": "Uhrzeitformat",
+  "652e3e4292197762": "Nur wenn ein Thread dich braucht",
   "6a994710fa6038b8": "In-App-Benachrichtigungen",
   "34e6a30e96e3a25c": "Projektgruppierung",
   "c1ad7ceaf68ebad5": "Projektreihenfolge",
@@ -19483,10 +19437,7 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Neueste",
-  "99326a919f009ddf": "Seinen Thread öffnen",
-  "40dc10a5e8f0f5c9": "Zurück zum Planeten",
-  "033a9383505095aa": "Dieses Fenster kann die Galaxie nicht anzeigen. Deine Threads findest du auf der Startseite.",
-  "935034cde34258be": "Kein Agent arbeitet",
+  "80a5a5cada75eaa6": "Genehmigungen, Fragen und Fehler. Fertige Durchläufe bleiben still.",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
@@ -20939,6 +20890,8 @@
   "cc1a9b02fe13c9a9": "Läuft auf diesem Rechner. T3 Code ist weiterhin angemeldet.",
   "4fb23f60717d69d3": "Nur HTTP",
   "507dc2d8e54de112": "Unverschlüsseltes HTTP zu einem anderen Rechner; T3 Code sendet keine Anmeldung dorthin. T3 Code ist weiterhin angemeldet.",
+  "500ee9f256ddaf2f": "Nicht vertrauenswürdiges Zertifikat",
+  "75bda118b81be0be": "T3 Code konnte das TLS-Zertifikat des MCP-Servers beim Prüfen der Anmeldeoptionen nicht verifizieren. Wenn du eine private Zertifizierungsstelle verwendest, setze NODE_EXTRA_CA_CERTS auf den Pfad zu ihrer PEM-Datei und starte den T3 Code-Server neu.",
   "eb18941d08cbd941": "Nicht erreichbar",
   "56f2dbd498ad43c7": "Konnte ihn nicht erreichen, um eine Anmeldung zu prüfen.",
   "6e26e63dc5feafca": "Nutzt Header",
@@ -20957,13 +20910,7 @@
   "dd2e77252c30ab9d": "In dieser Umgebung sind keine MCP-Server konfiguriert.",
   "d2186474e9a34805": "Server",
   "e0f1789c4964d62c": "Adresse oder Befehl",
-  "27e7ad8e58037a82": "Das MCP-Gateway ist aus, daher kannst du dich hier nicht anmelden.",
-  "19eb5d33bba23381": "Das MCP-Gateway ist aus, daher nutzen Agenten diese Anmeldungen nicht.",
-  "412211be51fc42c1": "Das MCP-Gateway ist aus. Schalte es unter Labs ein, um Anmeldungen hier zu nutzen.",
   "96a93da2b0cbb58c": "Labs öffnen",
-  "1513719fec2eab1c": "Angemeldet",
-  "09699211838572a5": "Anmeldung erforderlich",
-  "4cfc9c05b5b568d7": "Weitere Server",
   "ce3e67b64d87bb9c": "Wird abgemeldet …",
   "1982fcdabf3508e7": "T3 Code meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
   "e1c877654d08f0ac": "Agenten erhalten ihn nicht mehr über T3 Code.",
@@ -21110,15 +21057,6 @@
   "8ba0ddb6979fa0a7": "Transkriptions-Hardware konnte nicht geändert werden",
   "b39569de40146057": "Transkriptions-Hardware",
   "bad8d825cfbc6c4c": "Auto",
-  "9d187fcf6068dec4": "In der Galaxie zeigen",
-  "2e3c7380a41e9168": "Über anderen Apps schweben",
-  "9991e611667cdd2c": "Die Galaxie konnte nicht schweben",
-  "c56821d2ab05b5f8": "Kein Agent arbeitet",
-  "cd95fa8d448cef0a": "Die Nachricht konnte nicht gesendet werden.",
-  "6848dc2a43cb8d39": "Nachricht an diesen Agenten",
-  "1063dfe6cac1d02a": "Folgenachricht einreihen",
-  "e2a1b49e491e7062": "Folgenachricht senden",
-  "3c1b66a2c683daa3": "Senden",
   "5c46bffea2df776d": "Ausgewählte GPU",
   "41672160686ac197": "Modell entladen",
   "df473787d3255703": "Den Speicher des Modells in der Umgebung freigeben, nachdem es inaktiv war.",
@@ -21357,7 +21295,6 @@
   "e84e6c201ab89df1": "Auf übernommenen Wert zurücksetzen",
   "ee3a7b625ec7399d": "Dieser Verbindung fehlt die Berechtigung, Einstellungen in der primären Umgebung zu ändern.",
   "68449937bfdab97c": "Verbinde die ausgewählte Umgebung erneut, um diese Einstellung zu ändern.",
-  "2e31de228d8d4aa6": "Umgebungsweite Einstellung. Wähle eine Umgebung, um sie zu ändern.",
   "ef28651b439c7ef2": "Auf diesem Gerät gespeichert. Wähle „Alle Projekte“, um sie zu ändern.",
   "4bec371d2bc40155": "Unterschiedlich in den ausgewählten Umgebungen",
   "3e5dfaef8d5cc08a": "Für dieses Projekt überschrieben",
@@ -21419,7 +21356,6 @@
   "b5c67211f1634ede": "anpassen layout seitenleiste thread zeile karte branch worktree umgebung rechner projekt pull request issues terminals agenten ausblenden verschieben",
   "a9c3ac6e1ee4a822": "reasoning aufwand denken balken grafik wort bezeichnung stufe eingabefeld",
   "d588ba32a73e7116": "latex tex katex gleichungen formeln markdown",
-  "317c3ff69e84550b": "Akku Energiesparen Leistung Grafik Planeten Leuchten",
   "083607c9731cf2e5": "dev nightly latest kanal artwork badge bezeichnung ausblenden keine",
   "d63f5cf5fed19b5b": "typografie schriftart größe system sans",
   "12133f2f0cd67b83": "typografie schriftart größe eingabefeld eingabe",
@@ -21474,6 +21410,7 @@
   "6481013eafb34fdb": "pull request inaktivität automatisch erledigen merge schließen seitenleiste",
   "f1c5283ef348ebb4": "thread zeitlimit aktivität seitenleiste",
   "06fc34ffaa476b64": "benachrichtigung ton hinweis abschluss eingabe genehmigung desktop",
+  "0aa70bdc67e51816": "benachrichtigung ton still abschluss fertig genehmigung eingabe fehler",
   "e53926e46882fb86": "benachrichtigung toast popup abschluss eingabe genehmigung fehler",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский schwedisch swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "zeitstempel uhr gebietsschema system browser betriebssystem 12 stunden 24 stunden",
@@ -21666,11 +21603,6 @@
   "a294d1740aa48375": "Tastenkürzel drücken…",
   "9648647691fbd9e4": "Tastenkürzel ändern",
   "5d79960ab601b701": "Tastenkürzel wählen",
-  "7739af6e7ed34319": [["day"], ": ", ["tokens"], " Tokens"],
-  "c777dcec7fc957e8": [["tokens"], " Tokens"],
-  "9bfb06fb47f757bb": ["und ", ["count"], " weitere"],
-  "c1b7af31d69354b3": "Aktivität",
-  "ab980bdc381c1f23": "Keine Aktivität",
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
   "18600b36873c0a35": "T3-Code-Startseite",
@@ -21833,7 +21765,6 @@
   "4fca00950ff1db87": "Titel wird neu generiert",
   "467c8192b9726ba6": "Erledigt aufheben",
   "9e8470dfcf1004d6": "Thread erledigen",
-  "057821f0ce6191cc": "Aufgabe",
   "a50ebf873ed7e8af": [
     [
       "count",
@@ -22501,6 +22432,7 @@
       }
     ]
   ],
+  "6595ad358d877e28": "Umgebungen filtern",
   "05df841368f3c7ec": "Einige Umgebungen konnten keine Nutzung melden",
   "d66fb5526257009b": "Wird gescannt…",
   "9e0cde6ba449c59f": "Bereit",
@@ -22596,14 +22528,28 @@
   "d1d1a52cef61e4ec": "Standard",
   "713e62905a105d79": "Schnell",
   "b451c62a2d45932a": "Ultraschnell",
-  "f8bfe6b9e3a7d662": [
-    ["target"],
-    " ordnet dieses Modell zu. Entferne es aus „Anwenden auf“ oder lösche zuerst seine Zuordnung."
-  ],
   "bb2db27d3ed868e3": "Einem anderen Modell zuordnen.",
   "71d97f138542bbf4": [["field"], " ist auf ", ["target"], " erforderlich."],
+  "49a7a4ee4cebf518": "Modellzuordnungen dürfen keinen Zyklus bilden.",
   "e54f751c41b4342b": "Verwende nicht negative Zahlen für Preise.",
+  "479fd7841e2bcf7c": [["field"], " ist erforderlich."],
   "ffcc98184d347eb2": ["Modellzuordnungen dürfen auf ", ["target"], " keinen Zyklus bilden."],
+  "c3de9d2c72180c5a": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": [
+          ["target"],
+          " ordnet dieses Modell zu. Entferne es aus „Anwenden auf“ oder lösche zuerst seine Zuordnung."
+        ],
+        "other": [
+          ["target"],
+          " ordnen dieses Modell zu. Entferne sie aus „Anwenden auf“ oder lösche zuerst ihre Zuordnungen."
+        ]
+      }
+    ]
+  ],
   "bb73dd0d9c91a45a": "Server aktualisieren, um Modelle zuzuordnen",
   "00933e00ea3ba26b": "Speichern fehlgeschlagen. Versuch es erneut.",
   "99a4c3e88fad5453": "Limits",
@@ -22701,22 +22647,6 @@
   ],
   "6e273cbecdaed47a": [["count"], " warten auf dich"],
   "eea200a1bede92b3": [["count"], " wartend"],
-  "3a16e63273d7d383": "Projekte",
-  "905e174234ed79ab": [
-    [
-      "waiting",
-      "plural",
-      {
-        "one": [["waiting"], " Thread braucht dich"],
-        "other": [["waiting"], " Threads brauchen dich"]
-      }
-    ]
-  ],
-  "f5452f888ae6cc60": "Galaxie",
-  "1168d0b54232a485": "Failed",
-  "2a3cd065f9d625db": "Usage limit",
-  "07d225dd405d3055": "Plan ready",
-  "df4629596794f4e6": "Done",
   "417e75621733422e": [["count"], " beantwortet"],
   "63b544ca065ab8d5": "Übersprungene ausblenden",
   "8ee0c7ef7b01eb58": [["count"], " übersprungene anzeigen"],
@@ -22894,7 +22824,6 @@
   "44d2da5f43eb82da": "Zurück zur Liste der Ausführungen",
   "653d4c0672c71cf7": "Ausführung abbrechen",
   "d7d74ac6a9f96f6a": "Stoppen",
-  "5fd3e9d8430ef53c": "In der Warteschlange",
   "3ef72248aecef948": ["dauerte ", ["duration"]],
   "4de86ef104523c56": ["bisher ", ["duration"]],
   "21e5f768537773a1": "Was die Ausführung berührt hat",
@@ -23603,7 +23532,6 @@
   "dff03ea9a1e7f90c": "Rechtes Panel schließen",
   "06dea1c0b1c820eb": "Subagenten im Panel öffnen",
   "ab3eb29c2afd79f9": "Eingabe erforderlich",
-  "4d76c55c33a91e34": [["count"], " weitere"],
   "bb587c71ad619254": "Subagenten konnten nicht geladen werden",
   "56a3cb02e961194c": "Noch keine Subagenten",
   "1108860eb12b1a2c": "Subagenten-, Pull-Request- und Änderungs-Panels proaktiv öffnen",
@@ -23990,5 +23918,235 @@
   "db7510b9fd01d062": "Überschreibungen",
   "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
-  "d474542c17ada902": "Überschreibung hinzufügen"
+  "d474542c17ada902": "Überschreibung hinzufügen",
+  "8077d6efcae6cf94": "Issues werden geladen",
+  "cd87cdd348f8dc82": "Issues konnten nicht geladen werden",
+  "8d152cc8a5489b5d": "Wert",
+  "9f42ea1a264a99bd": [
+    "Geöffnet ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "dd64ea6549b72a54": [
+    "Geschlossen ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "0ae5631a48a3f69f": [
+    "Aktualisiert ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "9da2c420fd6b4f71": [
+    "Angefragt ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "6788f89a9d8b676d": [
+    "gefragt ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "82db057fe2984d62": [
+    "beantwortet ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "87b26e723e2264c4": [
+    "von dir, ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "f1acf6250b2122a1": [
+    "von ",
+    ["who"],
+    ", ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "0423fedc1a75d222": [
+    ["workflow"],
+    " · gestartet ",
+    [
+      "unit",
+      "select",
+      {
+        "hours": ["vor ", ["count"], " Std."],
+        "minutes": ["vor ", ["count"], " Min."],
+        "now": "gerade eben",
+        "other": ["vor ", ["count"], " T."]
+      }
+    ]
+  ],
+  "945d51eefb352167": "Ein Gast hat diesem Thread eine Nachricht geschickt. Sieh sie dir an, bevor du den Thread zurückstellst.",
+  "1e7db752035af50b": "Dieser Thread startet noch eine Runde. Versuch es erneut, sobald er läuft.",
+  "0a3aced20df43c2c": "Maschine zu T3 Connect hinzufügen?",
+  "a45e9ac0fee48bf8": "Prüfen",
+  "c92bbabf1eecd3d7": "Beitrittsanfragen für T3 Connect",
+  "af82430ae1f4707a": "Benachrichtigen, wenn eine Maschine beitreten möchte. Wenn du die Benachrichtigung schließt oder die Anfrage ablehnst, erhältst du 24 Stunden lang keine neuen Benachrichtigungen.",
+  "01a419e11bbdf6df": "Maschine hinzufügen",
+  "db97f5806fa2df30": "Gemeldeter Name",
+  "32c235ca2eb4b109": "Galaxie öffnen",
+  "39fe33ed27be7b11": "Alle Medien",
+  "a63c43126ee27f04": [["name"], " anzeigen"],
+  "26c2b3f1a0eb84d8": "Zoom",
+  "3209db2d77f23810": "An Fenster anpassen",
+  "13db47aa5e216814": "Originalgröße",
+  "1f94e1e1a00abf37": "Film schließen",
+  "434e56cd74e98446": "Pause",
+  "c8f628c10dd40f1c": "Abspielen",
+  "21beda4e14f1c956": "Tageszeit",
+  "cbf2bbb0473a2ddc": "Die letzten 24 Stunden werden gelesen",
+  "6b3c7dd5065c9f42": "In den letzten 24 Stunden ist nichts passiert",
+  "b50bb7f5f11fe019": "Einige Agenten konnten nicht gelesen werden, daher sind Teile ungefähr",
+  "dbef531d4b5b448f": "Ganze Galaxie",
+  "099f3d014055d5bd": ["Zurück zu ", ["title"]],
+  "322d2ae8a22cac3b": "Galaxie",
+  "56afc7d82fa53d05": "Die letzten 24 Stunden abspielen",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " braucht dich"],
+        "other": [["count"], " brauchen dich"]
+      }
+    ]
+  ],
+  "b92270a81449e13c": [["count"], " zu prüfen"],
+  "d97bcd4bec954618": [["count"], " in 30 Tagen erledigt"],
+  "4ba639adbcca7a74": [["limit"], ": ", ["amount"]],
+  "3a38ede2cb2cd418": [["count"], " inaktive ausblenden"],
+  "497f9cf353ce916b": [["count"], " inaktive anzeigen"],
+  "dc2dba10a4ff852d": [["percent"], "% übrig"],
+  "e4736b980def4417": "Hat dich gebraucht",
+  "ff1728d6a7065373": "Arbeitet",
+  "3d41cc1139ee6de7": "Fertig",
+  "7cda14a9e8aaefb0": "Angehalten",
+  "1b7c524fccf06537": "Braucht dich",
+  "9bf5ecc84cac00d9": "Zum Heranfliegen klicken",
+  "dfb94d9d87715192": "Planlimits",
+  "ccb2e51b658c4faf": "Klicken zum Zentrieren",
+  "b1585ac6f8429e31": "Kein Agent meldet Planlimits.",
+  "1a700fe609071222": "Thread öffnen",
+  "47c77a112e5698f7": "Oder eigene Antwort eingeben",
+  "9f83e77a83eaaf0c": "Öffne den Thread, um zu antworten",
+  "6e156f6a4be2bee5": "Working",
+  "901e6da1e5becd04": "Ready to review",
+  "86cdf65723fae7cd": "Recent",
+  "5664b0e2d4dc8bd4": "Home",
+  "7c5a3071fb7d9f14": "Nothing needs you",
+  "af697545d6b55ba1": "Threads that ask, run, or finish show up here.",
+  "b8a476b047eed214": "Hoch",
+  "b36ee2a2cd059ebb": "Ultra",
+  "c1854ef26b6e1141": "am Netzteil",
+  "b434ee58c175f956": "im Akkubetrieb",
+  "368f974a8bea2f33": "Akku schwach",
+  "e17c51f3c6bd7b67": "Stromquelle unbekannt",
+  "05001e63942fc8df": "Galaxie-Qualität",
+  "4396e51afdee2597": ["Auto: ", ["quality"], ", ", ["reason"]],
+  "c1c65c51f855519e": "Auto zeichnet die Galaxie am Netzteil in bester Qualität und spart Akku, wenn er zur Neige geht.",
+  "4681ff0fc59e407b": "Galaxie-Qualität auf Standard zurücksetzen",
+  "99326a919f009ddf": "Seinen Thread öffnen",
+  "40dc10a5e8f0f5c9": "Zurück zum Planeten",
+  "033a9383505095aa": "Dieses Fenster kann die Galaxie nicht anzeigen. Deine Threads findest du auf der Startseite.",
+  "935034cde34258be": "Kein Agent arbeitet",
+  "9d187fcf6068dec4": "In der Galaxie zeigen",
+  "2e3c7380a41e9168": "Über anderen Apps schweben",
+  "9991e611667cdd2c": "Die Galaxie konnte nicht schweben",
+  "c56821d2ab05b5f8": "Kein Agent arbeitet",
+  "cd95fa8d448cef0a": "Die Nachricht konnte nicht gesendet werden.",
+  "6848dc2a43cb8d39": "Nachricht an diesen Agenten",
+  "1063dfe6cac1d02a": "Folgenachricht einreihen",
+  "e2a1b49e491e7062": "Folgenachricht senden",
+  "3c1b66a2c683daa3": "Senden",
+  "317c3ff69e84550b": "Akku Energiesparen Leistung Grafik Planeten Leuchten",
+  "7739af6e7ed34319": [["day"], ": ", ["tokens"], " Tokens"],
+  "c777dcec7fc957e8": [["tokens"], " Tokens"],
+  "9bfb06fb47f757bb": ["und ", ["count"], " weitere"],
+  "c1b7af31d69354b3": "Aktivität",
+  "ab980bdc381c1f23": "Keine Aktivität",
+  "057821f0ce6191cc": "Aufgabe",
+  "3a16e63273d7d383": "Projekte",
+  "905e174234ed79ab": [
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " Thread braucht dich"],
+        "other": [["waiting"], " Threads brauchen dich"]
+      }
+    ]
+  ],
+  "f5452f888ae6cc60": "Galaxie",
+  "1168d0b54232a485": "Failed",
+  "2a3cd065f9d625db": "Usage limit",
+  "07d225dd405d3055": "Plan ready",
+  "df4629596794f4e6": "Done",
+  "5fd3e9d8430ef53c": "In der Warteschlange",
+  "4d76c55c33a91e34": [["count"], " weitere"]
 }
