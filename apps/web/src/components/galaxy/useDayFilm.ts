@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isListedThreadLineage } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { dayFilmReads, type DayFilmRead, type DayFilmTarget } from "~/state/dayFilm";

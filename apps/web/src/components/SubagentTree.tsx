@@ -16,11 +16,10 @@ import { subagentRequest } from "@t3tools/client-runtime/state/threads";
 import type {
   OrchestrationV2RemoteTaskChild,
   OrchestrationV2TurnItemStatus,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon } from "lucide-react";
