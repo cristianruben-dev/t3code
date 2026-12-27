@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { resolveSubagentMetadata } from "@t3tools/client-runtime/state/subagent-display";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useMessages } from "gt-react";
 
 import { isElectron } from "~/env";
@@ -191,6 +191,7 @@ function MoonsOf(props: {
   return rows.map((entry) => (
     <MoonItem
       key={entry.key}
+      environmentId={props.thread.environmentId}
       galaxy={galaxy}
       planetKey={planetKey}
       entry={entry}
@@ -200,6 +201,7 @@ function MoonsOf(props: {
 }
 
 function MoonItem(props: {
+  readonly environmentId: EnvironmentId;
   readonly galaxy: AgentGalaxy;
   readonly planetKey: string;
   readonly entry: SubagentTreeEntry;
@@ -223,7 +225,10 @@ function MoonItem(props: {
       <span className="galaxy-label pointer-events-none absolute top-0 left-0 z-500 max-w-40 text-center text-xs opacity-0 transition-opacity duration-200">
         <span className="block truncate font-medium">{entry.title}</span>
         <span className={cn("block tabular-nums", MOON_TEXT[subagentTone(entry)])}>
-          <AgentElapsed agent={entry} />
+          <AgentElapsed
+            environmentId={entry.remote?.environmentId ?? props.environmentId}
+            agent={entry}
+          />
         </span>
       </span>
     </span>
@@ -655,7 +660,10 @@ function MoonCard(props: {
           <span className="min-w-0 truncate text-muted-foreground">{model}</span>
         )}
         <span className="ms-auto shrink-0 text-muted-foreground tabular-nums">
-          <AgentElapsed agent={entry} />
+          <AgentElapsed
+            environmentId={entry.remote?.environmentId ?? threadRef.environmentId}
+            agent={entry}
+          />
         </span>
       </div>
       <div className="edge-scroll-fade -mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4 text-sm">

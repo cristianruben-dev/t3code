@@ -19,7 +19,7 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon } from "lucide-react";
@@ -181,6 +181,7 @@ function Connectors(props: {
 }
 
 function SubagentTreeRow(props: {
+  readonly environmentId: EnvironmentId;
   readonly rows: ReadonlyArray<SubagentTreeEntry>;
   readonly index: number;
   readonly current?: boolean;
@@ -209,7 +210,12 @@ function SubagentTreeRow(props: {
         <span className="flex min-w-0 items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate", tone)}>{title}</span>
           <span className={cn("shrink-0 tabular-nums", attention ? tone : "opacity-70")}>
-            {attention ?? <AgentElapsed agent={row} />}
+            {attention ?? (
+              <AgentElapsed
+                environmentId={row.remote?.environmentId ?? props.environmentId}
+                agent={row}
+              />
+            )}
           </span>
         </span>
       </span>
@@ -302,6 +308,7 @@ function SidebarSubagentRows({ threadRef, inFolder }: SidebarSubagentTreeProps) 
         return (
           <SubagentTreeRow
             key={row.key}
+            environmentId={threadRef.environmentId}
             rows={rows}
             index={index}
             current={current}
@@ -449,7 +456,10 @@ function DockRow(props: {
         </span>
       </span>
       <span className={cn("shrink-0 tabular-nums", TRAILING_CLASS[tone])}>
-        <AgentElapsed agent={entry} />
+        <AgentElapsed
+          environmentId={entry.remote?.environmentId ?? props.threadRef.environmentId}
+          agent={entry}
+        />
       </span>
       <ArrowUpRightIcon
         aria-hidden

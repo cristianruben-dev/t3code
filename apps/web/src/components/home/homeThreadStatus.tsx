@@ -7,7 +7,10 @@ import { homeReviewReason, type HomeThread } from "./homeSections.logic";
 export function WorkingElapsed({ thread }: { readonly thread: HomeThread }) {
   const startedAt = resolveWorkingStartedAt(thread);
   return startedAt === null ? null : (
-    <AgentElapsed agent={{ status: "running", startedAt, completedAt: null }} />
+    <AgentElapsed
+      environmentId={thread.environmentId}
+      agent={{ status: "running", startedAt, completedAt: null }}
+    />
   );
 }
 

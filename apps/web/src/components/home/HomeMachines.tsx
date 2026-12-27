@@ -3,11 +3,12 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
 import { useSyncExternalStore } from "react";
 
+import { isPageInView, subscribePageInView } from "~/lib/documentActivity";
 import { formatBytes } from "~/lib/formatBytes";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useEnvironments } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 
-import { readDocumentVisible, subscribeDocumentVisibility } from "../chat/ThreadDetailsMachineLoad";
 import { percentOf } from "@t3tools/client-runtime/host-storage";
 
 function Meter(props: {
@@ -62,7 +63,11 @@ function Machine(props: { readonly environmentId: EnvironmentId; readonly label:
 export function HomeMachines() {
   const { environments } = useEnvironments();
   // A hidden window must not keep polling every machine.
-  const visible = useSyncExternalStore(subscribeDocumentVisibility, readDocumentVisible);
+  const view = useOwnerWindow();
+  const visible = useSyncExternalStore(
+    (listener) => subscribePageInView(listener, view),
+    () => isPageInView(view),
+  );
   if (!visible) return null;
   return (
     <aside
